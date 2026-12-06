@@ -53,13 +53,6 @@ const audioRuntime = { footstepTimer: 0 };
 const SAVE_KEY = 'pallanchacra-daily-save-v1';
 let memoryAutosave = null;
 
-// Optional philosophical note clues do not advance the Broken Glass objective.
-const philosophicalNotes = [
-  '¿Vuela el gavilán por tu sabiduría y extiende hacia el sur sus alas?',
-  'No renegamos, propiamente, de la herencia española. Renegamos de la herencia feudal.',
-  'Toda la historia de la sociedad humana, hasta la actualidad, es una historia de lucha de clases.'
-];
-
 /* --------------------------------------------------------------------------
    Map data and rendering
    -------------------------------------------------------------------------- */
@@ -207,9 +200,9 @@ const witnessNeighbor = {
   id: 'witness', name: 'Witness Neighbor', x: 264, y: 257,
   color: '#6f6250', accent: '#bd5870',
   lines: [
-    'I was hiding inside a house near the road when your parents went to make a delivery.',
-    'A truck passed by and they approached it for help—but it was carrying explosives.',
-    'The people in the truck forced them inside. Check the outskirts of the village; they dropped things along the road.'
+    'I was hiding in a house near the road when your parents went to make a delivery.',
+    'A truck stopped. They went to it for help. I could see it was carrying explosives.',
+    'The men forced them into the truck and drove away. I saw it happen. Search the roadside for what they dropped.'
   ]
 };
 const flowers = [
@@ -219,17 +212,11 @@ const flowers = [
 ];
 const burnedKey = { x: 0, y: 0, collected: false };
 const outskirtsFinds = [
-  { id: 'glass-1', x: 308, y: 292, kind: 'glass', item: 'Broken Glass (Clue)', collected: false },
-  { id: 'glass-2', x: 526, y: 322, kind: 'glass', item: 'Broken Glass (Clue)', collected: false },
-  { id: 'glass-3', x: 756, y: 273, kind: 'glass', item: 'Broken Glass (Clue)', collected: false },
+  { id: 'day2-glass', x: 308, y: 292, kind: 'glass', day2Official: true, item: 'Broken Glass (Clue)', clue: { number: 6, title: 'Broken Glass', description: "From the truck's headlight—marking the exact spot where the encounter happened.", points: 1 }, collected: false },
+  { id: 'day2-tracks', x: 526, y: 322, kind: 'tracks', day2Official: true, item: 'Heavy Tire Tracks (Clue)', clue: { number: 7, title: 'Heavy Tire Tracks', description: 'Deep tracks in the dirt showing which way the truck headed.', points: 1 }, collected: false },
+  { id: 'day2-shawl', x: 756, y: 273, kind: 'shawl', day2Official: true, item: "Mom's Shawl (Clue)", clue: { number: 8, title: "Mom's Shawl", description: 'Proof that they were right here. Holding it brings a heavy wave of grief.', points: 1 }, collected: false },
   { id: 'top', x: 425, y: 181, kind: 'top', item: 'Zumbayllu (Spinning Top)', collected: false },
-  { id: 'berries', x: 672, y: 422, kind: 'berries', item: 'Wild Berries', collected: false },
-  { id: 'twisted-key', x: 190, y: 338, kind: 'twistedKey', item: 'Llave torcida (Clue)', clue: 'Llave torcida', collected: false },
-  { id: 'burned-photo', x: 414, y: 245, kind: 'burnedPhoto', item: 'Foto quemada (Clue)', clue: 'Foto quemada', collected: false },
-  { id: 'molar', x: 833, y: 330, kind: 'molar', item: 'Molar (Clue)', clue: 'Molar', collected: false },
-  { id: 'note-hawk', x: 254, y: 405, kind: 'note', clue: philosophicalNotes[0], collected: false },
-  { id: 'note-feudal', x: 610, y: 218, kind: 'note', clue: philosophicalNotes[1], collected: false },
-  { id: 'note-classes', x: 901, y: 410, kind: 'note', clue: philosophicalNotes[2], collected: false }
+  { id: 'berries', x: 672, y: 422, kind: 'berries', item: 'Wild Berries', collected: false }
 ];
 
 const maps = {
@@ -754,27 +741,21 @@ function drawOutskirtsFind(find) {
     ctx.moveTo(find.x - 10, find.y + 5); ctx.lineTo(find.x - 3, find.y - 8); ctx.lineTo(find.x + 1, find.y + 2);
     ctx.lineTo(find.x + 9, find.y - 5); ctx.lineTo(find.x + 6, find.y + 8); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#e6e8d9'; ctx.fillRect(find.x - 2, find.y - 5, 2, 5);
+  } else if (find.kind === 'tracks') {
+    ctx.fillStyle = '#665340';
+    ctx.fillRect(find.x - 13, find.y - 8, 4, 16); ctx.fillRect(find.x + 8, find.y - 8, 4, 16);
+    ctx.fillRect(find.x - 18, find.y - 8, 9, 4); ctx.fillRect(find.x + 3, find.y - 8, 9, 4);
+    ctx.fillRect(find.x - 18, find.y + 4, 9, 4); ctx.fillRect(find.x + 3, find.y + 4, 9, 4);
+    ctx.fillStyle = '#a28765'; ctx.fillRect(find.x - 8, find.y - 6, 2, 12); ctx.fillRect(find.x + 9, find.y - 6, 2, 12);
+  } else if (find.kind === 'shawl') {
+    ctx.fillStyle = '#402d2a'; ctx.fillRect(find.x - 13, find.y - 8, 27, 18);
+    ctx.fillStyle = '#a74643'; ctx.fillRect(find.x - 11, find.y - 7, 23, 14);
+    ctx.fillStyle = '#d2a64f'; ctx.fillRect(find.x - 9, find.y - 4, 19, 2); ctx.fillRect(find.x - 7, find.y + 1, 15, 2);
+    ctx.fillStyle = '#4b8585'; ctx.fillRect(find.x - 5, find.y - 6, 3, 11); ctx.fillRect(find.x + 4, find.y - 6, 3, 11);
   } else if (find.kind === 'top') {
     ctx.fillStyle = palette.textileRed; ctx.fillRect(find.x - 9, find.y - 7, 18, 15);
     ctx.fillStyle = palette.textileGold; ctx.fillRect(find.x - 6, find.y - 4, 12, 4);
     ctx.fillStyle = palette.textileBlue; ctx.fillRect(find.x - 2, find.y + 8, 4, 7);
-  } else if (find.kind === 'twistedKey') {
-    ctx.fillStyle = '#81765b'; ctx.fillRect(find.x - 12, find.y - 4, 24, 8);
-    ctx.fillStyle = '#c2a963'; ctx.fillRect(find.x - 11, find.y - 3, 12, 6);
-    ctx.fillRect(find.x + 1, find.y - 1, 13, 3); ctx.fillRect(find.x + 10, find.y + 1, 4, 7);
-  } else if (find.kind === 'burnedPhoto') {
-    ctx.fillStyle = '#423b31'; ctx.fillRect(find.x - 13, find.y - 10, 27, 21);
-    ctx.fillStyle = '#c8b88e'; ctx.fillRect(find.x - 9, find.y - 7, 19, 15);
-    ctx.fillStyle = '#352e28'; ctx.fillRect(find.x - 5, find.y - 5, 5, 7); ctx.fillRect(find.x + 1, find.y - 4, 5, 7);
-    ctx.fillStyle = '#39231f'; ctx.fillRect(find.x - 13, find.y - 10, 6, 3); ctx.fillRect(find.x + 7, find.y + 6, 7, 5);
-  } else if (find.kind === 'molar') {
-    ctx.fillStyle = '#ded8c4'; ctx.fillRect(find.x - 7, find.y - 7, 14, 12);
-    ctx.fillRect(find.x - 5, find.y + 3, 4, 7); ctx.fillRect(find.x + 1, find.y + 3, 4, 7);
-    ctx.fillStyle = '#a9a28e'; ctx.fillRect(find.x - 3, find.y - 4, 6, 3);
-  } else if (find.kind === 'note') {
-    ctx.fillStyle = '#493f30'; ctx.fillRect(find.x - 12, find.y - 9, 24, 19);
-    ctx.fillStyle = '#d4c8a6'; ctx.fillRect(find.x - 10, find.y - 8, 20, 16);
-    ctx.fillStyle = '#897b60'; ctx.fillRect(find.x - 6, find.y - 4, 12, 1); ctx.fillRect(find.x - 6, find.y, 14, 1); ctx.fillRect(find.x - 6, find.y + 4, 9, 1);
   } else {
     ctx.fillStyle = '#435b42'; ctx.fillRect(find.x - 8, find.y - 5, 16, 12);
     ctx.fillStyle = '#8d4d53'; ctx.fillRect(find.x - 6, find.y - 6, 5, 6); ctx.fillRect(find.x + 2, find.y - 7, 5, 6);
@@ -1172,12 +1153,18 @@ function advanceDialogue() {
   } else closeDialogue();
 }
 function addItem(item, sound = 'sfx_item_pickup') { gameState.inventory.push(item); renderHud(); AudioManager.playSfx(sound, { volume: 0.65 }); }
-function addClue(clue) {
-  if (gameState.clues.includes(clue)) return;
-  gameState.clues.push(clue);
+function clueTitle(clue) { return typeof clue === 'string' ? clue : clue.title; }
+function addClue(title, description = title, points = 0, number = null, quiet = false) {
+  gameState.clues = (gameState.clues || []).map(clue => typeof clue === 'string'
+    ? { title: clue, description: clue, points: 0, number: null } : clue);
+  if (gameState.clues.some(clue => clueTitle(clue) === title)) return false;
+  gameState.clues.push({ title, description, points, number });
   renderHud();
-  AudioManager.playSfx('sfx_clue_pickup', { volume: 0.72 });
-  AudioManager.playSfx('sfx_notebook_add', { volume: 0.65 });
+  if (!quiet) {
+    AudioManager.playSfx('sfx_clue_pickup', { volume: 0.72 });
+    AudioManager.playSfx('sfx_notebook_add', { volume: 0.65 });
+  }
+  return true;
 }
 
 function beginNightTransition() {
@@ -1906,6 +1893,35 @@ function restoreDailySave() {
   flowers.forEach((item, index) => { item.collected = Boolean(snapshot.world.flowers[index]); });
   day3Flowers.forEach((item, index) => { item.collected = Boolean(snapshot.world.day3Flowers[index]); });
   outskirtsFinds.forEach((item, index) => { item.collected = Boolean(snapshot.world.outskirtsFinds[index]); });
+  const obsoleteOutskirtsEntry = /^(?:Cristales|Llave|Foto|Molar|¿Vuela|No renegamos|Toda la historia)\b/i;
+  gameState.clues = (gameState.clues || [])
+    .map(clue => typeof clue === 'string' ? { title: clue, description: clue, points: 0, number: null } : clue)
+    .map(clue => /^Si quieres confiar/i.test(clue.title || '')
+      ? { ...clue, title: 'If you want to trust someone, trust yourself.', description: 'If you want to trust someone, trust yourself.' }
+      : /^Foto de sus padres/i.test(clue.title || '')
+        ? { ...clue, title: 'Photo of his parents with a friend (Lima).', description: 'Photo of his parents with a friend (Lima).' }
+        : clue)
+    .filter(clue => !obsoleteOutskirtsEntry.test(clue.title || ''));
+  gameState.inventory = (gameState.inventory || []).filter(item => !/^(?:Llave torcida|Foto quemada|Molar)\b/i.test(item));
+  if (gameState.day >= 2) {
+    gameState.inventory = gameState.inventory.filter(item => item !== 'Broken Glass (Clue)');
+    outskirtsFinds.filter(item => item.day2Official && item.collected).forEach(item => {
+      if (!gameState.inventory.includes(item.item)) gameState.inventory.push(item.item);
+      addClue(item.clue.title, item.clue.description, item.clue.points, item.clue.number, true);
+    });
+    gameState.questState.brokenGlassCollected = outskirtsFinds.filter(item => item.day2Official && item.collected).length;
+    gameState.questState.day2Complete = gameState.questState.brokenGlassCollected === 3;
+    if (gameState.questState.witnessTalked) {
+      addClue(
+        "Witness Neighbor's Testimony",
+        'He tells you what he saw: the truck, the explosives, and how your parents were taken by force.',
+        2,
+        5,
+        true
+      );
+    }
+  }
+  if (gameState.keyCollected) addClue('Burned Key', 'A blackened key found in the village dirt.', 0, null, true);
   Object.assign(burnedKey, snapshot.world.burnedKey);
   Object.assign(curfewState, snapshot.world.curfewState);
   Object.assign(busEscape, snapshot.world.busEscape);
@@ -1991,8 +2007,13 @@ function interact() {
     else showDialogue('The keepsakes are in order. The journey is ready to become a memory.');
     return;
   }
-  if (gameState.currentMap === 'marcapomacocha' && gameState.day === 6 && distanceTo(marcapomacocha.pastureExit.x, marcapomacocha.pastureExit.y) < 70) {
-    enterMap('pasture'); return;
+  if (gameState.currentMap === 'marcapomacocha' && gameState.day === 6) {
+    if (distanceTo(marcapomacocha.neighborDoor.x, marcapomacocha.neighborDoor.y + 12) < 68) {
+      enterMap('neighborHome'); return;
+    }
+    if (distanceTo(marcapomacocha.pastureExit.x, marcapomacocha.pastureExit.y) < 70) {
+      enterMap('pasture'); return;
+    }
   }
   if (gameState.currentMap === 'pasture' && gameState.day === 6) {
     if (distanceTo(pasture.returnDoor.x, pasture.returnDoor.y) < 65) { enterMap('marcapomacocha', 'fromPasture'); return; }
@@ -2104,7 +2125,7 @@ function interact() {
     }
     if (gameState.questState.day5Cooked && distanceTo(769, 391) < 88) {
       if (gameState.day === 5) showDay5SleepChoice();
-      else if (gameState.day === 6 && gameState.questState.day6JobsCompleted.length < employers.length) showDialogue('I should finish helping the three villagers before I sleep.');
+      else if (gameState.day === 6 && (gameState.questState.day6JobsCompleted.length < employers.length || gameState.questState.day6ActiveEmployer)) showDialogue('I should finish helping the three villagers before I sleep.');
       else if (gameState.day === 6) showDay6Reflection();
       else showDialogue('I have said my goodbyes. The road is waiting outside.');
       return;
@@ -2143,8 +2164,8 @@ function interact() {
       } else if (!gameState.tableSuppliesCollected) {
         gameState.tableSuppliesCollected = true;
         addItem('Family Papers (Clue)'); addItem('Money'); addItem('Food supplies');
-        addClue('Si quieres confiar en alguien, confía en ti mismo.');
-        addClue('Foto de sus padres con un amigo (Lima).');
+        addClue('If you want to trust someone, trust yourself.');
+        addClue('Photo of his parents with a friend (Lima).');
         gameState.food = Math.min(100, gameState.food + 30);
         renderHud();
         showDialogue('You gather the family papers, some money, and the food they left for you.');
@@ -2169,9 +2190,19 @@ function interact() {
   }
 
   if (gameState.currentMap === 'village' && gameState.day === 2 && distanceTo(witnessNeighbor.x, witnessNeighbor.y) < 56) {
-    gameState.questState.witnessTalked = true;
-    renderHud();
-    showDialogueSequence(witnessNeighbor.lines);
+    if (!gameState.questState.witnessTalked) {
+      gameState.questState.witnessTalked = true;
+      addClue(
+        "Witness Neighbor's Testimony",
+        'He tells you what he saw: the truck, the explosives, and how your parents were taken by force.',
+        2,
+        5
+      );
+      renderHud();
+      showDialogueSequence(witnessNeighbor.lines);
+    } else {
+      showDialogue('The witness repeats that the truck carried explosives and that your parents were taken by force.');
+    }
     return;
   }
   if (curfewState.active && distanceTo(safeDoor.x, safeDoor.y) < 58) { reachNeighborSafety(); return; }
@@ -2182,22 +2213,29 @@ function interact() {
     if (find) {
       find.collected = true;
       if (find.clue) {
-        addClue(find.clue);
-        showDialogue(`You record “${find.clue}” in the clue journal.`);
-        renderHud();
+        if (find.day2Official) {
+          gameState.questState.brokenGlassCollected++;
+          addItem(find.item);
+          addClue(find.clue.title, find.clue.description, find.clue.points, find.clue.number);
+          const reveal = find.kind === 'glass'
+            ? "A shard from the truck's headlight. This marks the exact spot where it happened."
+            : find.kind === 'tracks'
+              ? 'These deep tire tracks show which way the truck headed.'
+              : "It's Mom's shawl. Your parents were here. Grief rises as you hold it.";
+          if (gameState.questState.brokenGlassCollected >= 3) {
+            gameState.questState.day2Complete = true;
+            showDialogue(`${reveal} I found all three road clues. I should return home and sleep.`);
+          } else {
+            showDialogue(reveal);
+          }
+          renderHud();
+        } else {
+          addClue(find.clue.title, find.clue.description, find.clue.points, find.clue.number);
+          showDialogue(`You record “${find.clue.title}” in the clue journal.`);
+        }
         return;
       }
-      if (find.kind === 'glass') {
-        gameState.questState.brokenGlassCollected++;
-        addItem(find.item);
-        addClue('Cristales rotos');
-        if (gameState.questState.brokenGlassCollected === 3) {
-          gameState.questState.day2Complete = true;
-          showDialogue('That is all three pieces of broken glass. You should return home and sleep.');
-        } else {
-          showDialogue(`You collect a sharp fragment from the road. (${gameState.questState.brokenGlassCollected}/3 Broken Glass)`);
-        }
-      } else if (find.kind === 'berries') {
+      if (find.kind === 'berries') {
         gameState.food = Math.min(100, gameState.food + 10);
         addItem(find.item);
         showDialogue('You find a handful of wild berries. (+10 Food)');
@@ -2263,7 +2301,7 @@ function interact() {
     return;
   }
   if (gameState.keySpawned && !burnedKey.collected && distanceTo(burnedKey.x, burnedKey.y) < 46) {
-    burnedKey.collected = true; gameState.keyCollected = true; addItem('Burned Key'); addClue('Llave torcida');
+    burnedKey.collected = true; gameState.keyCollected = true; addItem('Burned Key'); addClue('Burned Key', 'A blackened key found in the village dirt.');
     showDialogue('The blackened key is warm from the sun. You put it in your pocket.');
   }
 }
@@ -2284,8 +2322,8 @@ function renderHud() {
       ? 'Task: Return home and go to sleep'
       : `Task: Ask the neighbors about your parents (${gameState.questState.neighborsTalked.length}/3)`;
   } else if (gameState.day === 2) {
-    if (!gameState.questState.witnessTalked) objective = 'Day 2: Find the witness near your house.';
-    else if (gameState.questState.brokenGlassCollected < 3) objective = `Day 2: Search the Village Outskirts for clues (${gameState.questState.brokenGlassCollected}/3 Broken Glass)`;
+    if (!gameState.questState.witnessTalked) objective = 'Day 2: Talk to the witness outside your house.';
+    else if (gameState.questState.brokenGlassCollected < 3) objective = `Day 2: Search the Village Outskirts for clues (${gameState.questState.brokenGlassCollected}/3 road clues found).`;
     else objective = 'Day 2: Return home and go to sleep.';
   } else if (gameState.day === 3) {
     objective = gameState.timeOfDay === 'day'
@@ -2321,7 +2359,25 @@ function renderHud() {
   gameState.inventory.forEach(item => { const li = document.createElement('li'); li.textContent = item; list.append(li); });
   document.querySelector('#journal-empty').hidden = gameState.clues.length > 0;
   const clueList = document.querySelector('#clue-list'); clueList.replaceChildren();
-  gameState.clues.forEach(clue => { const li = document.createElement('li'); li.textContent = clue; clueList.append(li); });
+  gameState.clues.forEach(clue => {
+    const entry = typeof clue === 'string' ? { title: clue, description: '', points: 0, number: null } : clue;
+    const li = document.createElement('li'); li.className = 'journal-entry';
+    if (entry.number) {
+      const meta = document.createElement('small');
+      const pointLabel = `${entry.points} ${entry.points === 1 ? 'pt' : 'pts'}`;
+      meta.textContent = `CLUE #${entry.number} · ${pointLabel}`;
+      const title = document.createElement('strong'); title.textContent = entry.title;
+      const description = document.createElement('p'); description.textContent = entry.description;
+      li.append(meta, title, description);
+    } else {
+      const title = document.createElement('strong'); title.textContent = entry.title;
+      li.append(title);
+      if (entry.description && entry.description !== entry.title) {
+        const description = document.createElement('p'); description.textContent = entry.description; li.append(description);
+      }
+    }
+    clueList.append(li);
+  });
 }
 
 function setInventoryView(view) {
