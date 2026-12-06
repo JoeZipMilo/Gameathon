@@ -27,6 +27,7 @@ const gameState = {
     witnessTalked: false,
     brokenGlassCollected: 0,
     day2Complete: false,
+    day3Complete: false,
     day3Flowers: 0,
     day5FavorStarted: false,
     day5SacksCarried: 0,
@@ -50,8 +51,17 @@ const curfewState = { active: false, sanityAtStart: 0, gunshotTimer: 3.5, alertT
 const busEscape = { active: false, elapsed: 0 };
 const survivalRuntime = { hallucinations: [], invulnerability: 0, deathShown: false };
 const audioRuntime = { footstepTimer: 0 };
+// paused: set by the pause menu (ui-extras.js). patrolClock: game-time (not wall-time) for patrol paths.
+const runtime = { paused: false, patrolClock: 0, dustTimer: 0 };
 const SAVE_KEY = 'pallanchacra-daily-save-v1';
 let memoryAutosave = null;
+
+// Optional philosophical note clues do not advance the Broken Glass objective.
+const philosophicalNotes = [
+  '¿Vuela el gavilán por tu sabiduría y extiende hacia el sur sus alas?',
+  'No renegamos, propiamente, de la herencia española. Renegamos de la herencia feudal.',
+  'Toda la historia de la sociedad humana, hasta la actualidad, es una historia de lucha de clases.'
+];
 
 /* --------------------------------------------------------------------------
    Map data and rendering
@@ -200,9 +210,9 @@ const witnessNeighbor = {
   id: 'witness', name: 'Witness Neighbor', x: 264, y: 257,
   color: '#6f6250', accent: '#bd5870',
   lines: [
-    'I was hiding in a house near the road when your parents went to make a delivery.',
-    'A truck stopped. They went to it for help. I could see it was carrying explosives.',
-    'The men forced them into the truck and drove away. I saw it happen. Search the roadside for what they dropped.'
+    'I was hiding inside a house near the road when your parents went to make a delivery.',
+    'A truck passed by and they approached it for help—but it was carrying explosives.',
+    'The people in the truck forced them inside. Check the outskirts of the village; they dropped things along the road.'
   ]
 };
 const flowers = [
@@ -212,11 +222,17 @@ const flowers = [
 ];
 const burnedKey = { x: 0, y: 0, collected: false };
 const outskirtsFinds = [
-  { id: 'day2-glass', x: 308, y: 292, kind: 'glass', day2Official: true, item: 'Broken Glass (Clue)', clue: { number: 6, title: 'Broken Glass', description: "From the truck's headlight—marking the exact spot where the encounter happened.", points: 1 }, collected: false },
-  { id: 'day2-tracks', x: 526, y: 322, kind: 'tracks', day2Official: true, item: 'Heavy Tire Tracks (Clue)', clue: { number: 7, title: 'Heavy Tire Tracks', description: 'Deep tracks in the dirt showing which way the truck headed.', points: 1 }, collected: false },
-  { id: 'day2-shawl', x: 756, y: 273, kind: 'shawl', day2Official: true, item: "Mom's Shawl (Clue)", clue: { number: 8, title: "Mom's Shawl", description: 'Proof that they were right here. Holding it brings a heavy wave of grief.', points: 1 }, collected: false },
+  { id: 'glass-1', x: 308, y: 292, kind: 'glass', item: 'Broken Glass (Clue)', collected: false },
+  { id: 'glass-2', x: 526, y: 322, kind: 'glass', item: 'Broken Glass (Clue)', collected: false },
+  { id: 'glass-3', x: 756, y: 273, kind: 'glass', item: 'Broken Glass (Clue)', collected: false },
   { id: 'top', x: 425, y: 181, kind: 'top', item: 'Zumbayllu (Spinning Top)', collected: false },
-  { id: 'berries', x: 672, y: 422, kind: 'berries', item: 'Wild Berries', collected: false }
+  { id: 'berries', x: 672, y: 422, kind: 'berries', item: 'Wild Berries', collected: false },
+  { id: 'twisted-key', x: 190, y: 338, kind: 'twistedKey', item: 'Llave torcida (Clue)', clue: 'Llave torcida', collected: false },
+  { id: 'burned-photo', x: 414, y: 245, kind: 'burnedPhoto', item: 'Foto quemada (Clue)', clue: 'Foto quemada', collected: false },
+  { id: 'molar', x: 833, y: 330, kind: 'molar', item: 'Molar (Clue)', clue: 'Molar', collected: false },
+  { id: 'note-hawk', x: 254, y: 405, kind: 'note', clue: philosophicalNotes[0], collected: false },
+  { id: 'note-feudal', x: 610, y: 218, kind: 'note', clue: philosophicalNotes[1], collected: false },
+  { id: 'note-classes', x: 901, y: 410, kind: 'note', clue: philosophicalNotes[2], collected: false }
 ];
 
 const maps = {
@@ -741,21 +757,27 @@ function drawOutskirtsFind(find) {
     ctx.moveTo(find.x - 10, find.y + 5); ctx.lineTo(find.x - 3, find.y - 8); ctx.lineTo(find.x + 1, find.y + 2);
     ctx.lineTo(find.x + 9, find.y - 5); ctx.lineTo(find.x + 6, find.y + 8); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#e6e8d9'; ctx.fillRect(find.x - 2, find.y - 5, 2, 5);
-  } else if (find.kind === 'tracks') {
-    ctx.fillStyle = '#665340';
-    ctx.fillRect(find.x - 13, find.y - 8, 4, 16); ctx.fillRect(find.x + 8, find.y - 8, 4, 16);
-    ctx.fillRect(find.x - 18, find.y - 8, 9, 4); ctx.fillRect(find.x + 3, find.y - 8, 9, 4);
-    ctx.fillRect(find.x - 18, find.y + 4, 9, 4); ctx.fillRect(find.x + 3, find.y + 4, 9, 4);
-    ctx.fillStyle = '#a28765'; ctx.fillRect(find.x - 8, find.y - 6, 2, 12); ctx.fillRect(find.x + 9, find.y - 6, 2, 12);
-  } else if (find.kind === 'shawl') {
-    ctx.fillStyle = '#402d2a'; ctx.fillRect(find.x - 13, find.y - 8, 27, 18);
-    ctx.fillStyle = '#a74643'; ctx.fillRect(find.x - 11, find.y - 7, 23, 14);
-    ctx.fillStyle = '#d2a64f'; ctx.fillRect(find.x - 9, find.y - 4, 19, 2); ctx.fillRect(find.x - 7, find.y + 1, 15, 2);
-    ctx.fillStyle = '#4b8585'; ctx.fillRect(find.x - 5, find.y - 6, 3, 11); ctx.fillRect(find.x + 4, find.y - 6, 3, 11);
   } else if (find.kind === 'top') {
     ctx.fillStyle = palette.textileRed; ctx.fillRect(find.x - 9, find.y - 7, 18, 15);
     ctx.fillStyle = palette.textileGold; ctx.fillRect(find.x - 6, find.y - 4, 12, 4);
     ctx.fillStyle = palette.textileBlue; ctx.fillRect(find.x - 2, find.y + 8, 4, 7);
+  } else if (find.kind === 'twistedKey') {
+    ctx.fillStyle = '#81765b'; ctx.fillRect(find.x - 12, find.y - 4, 24, 8);
+    ctx.fillStyle = '#c2a963'; ctx.fillRect(find.x - 11, find.y - 3, 12, 6);
+    ctx.fillRect(find.x + 1, find.y - 1, 13, 3); ctx.fillRect(find.x + 10, find.y + 1, 4, 7);
+  } else if (find.kind === 'burnedPhoto') {
+    ctx.fillStyle = '#423b31'; ctx.fillRect(find.x - 13, find.y - 10, 27, 21);
+    ctx.fillStyle = '#c8b88e'; ctx.fillRect(find.x - 9, find.y - 7, 19, 15);
+    ctx.fillStyle = '#352e28'; ctx.fillRect(find.x - 5, find.y - 5, 5, 7); ctx.fillRect(find.x + 1, find.y - 4, 5, 7);
+    ctx.fillStyle = '#39231f'; ctx.fillRect(find.x - 13, find.y - 10, 6, 3); ctx.fillRect(find.x + 7, find.y + 6, 7, 5);
+  } else if (find.kind === 'molar') {
+    ctx.fillStyle = '#ded8c4'; ctx.fillRect(find.x - 7, find.y - 7, 14, 12);
+    ctx.fillRect(find.x - 5, find.y + 3, 4, 7); ctx.fillRect(find.x + 1, find.y + 3, 4, 7);
+    ctx.fillStyle = '#a9a28e'; ctx.fillRect(find.x - 3, find.y - 4, 6, 3);
+  } else if (find.kind === 'note') {
+    ctx.fillStyle = '#493f30'; ctx.fillRect(find.x - 12, find.y - 9, 24, 19);
+    ctx.fillStyle = '#d4c8a6'; ctx.fillRect(find.x - 10, find.y - 8, 20, 16);
+    ctx.fillStyle = '#897b60'; ctx.fillRect(find.x - 6, find.y - 4, 12, 1); ctx.fillRect(find.x - 6, find.y, 14, 1); ctx.fillRect(find.x - 6, find.y + 4, 9, 1);
   } else {
     ctx.fillStyle = '#435b42'; ctx.fillRect(find.x - 8, find.y - 5, 16, 12);
     ctx.fillStyle = '#8d4d53'; ctx.fillRect(find.x - 6, find.y - 6, 5, 6); ctx.fillRect(find.x + 2, find.y - 7, 5, 6);
@@ -1009,7 +1031,7 @@ function collidesFinalRoom(x, y) {
 }
 
 function updatePlayer(dt) {
-  if (introState.phase !== 'playing' || endingRuntime.phase !== 'idle' || !inventoryPanel.hidden || !dialogue.hidden || !nightTransition.hidden || !eventOverlay.hidden || !day3SleepChoice.hidden || !cookingOverlay.hidden || !day5Choice.hidden || !trustChoiceOverlay.hidden || !travelerChoiceOverlay.hidden || !backpackOverlay.hidden) return;
+  if (gameplayBlocked()) return;
   let dx = 0, dy = 0;
   if (keysDown.has('ArrowLeft') || keysDown.has('a')) dx--;
   if (keysDown.has('ArrowRight') || keysDown.has('d')) dx++;
@@ -1021,6 +1043,7 @@ function updatePlayer(dt) {
     if (audioRuntime.footstepTimer <= 0) {
       const woodenFloor = gameState.currentMap === 'house' || gameState.currentMap === 'neighborHome';
       AudioManager.playSfx(woodenFloor ? 'sfx_footstep_wood' : 'sfx_footstep_dirt', { volume: 0.36 });
+      if (!woodenFloor && window.Fx) Fx.dust(player.x, player.y + 14);
       audioRuntime.footstepTimer = 0.42;
     }
   } else audioRuntime.footstepTimer = 0;
@@ -1125,8 +1148,21 @@ const summaryRoute = document.querySelector('#summary-route');
 const summaryClues = document.querySelector('#summary-clues');
 const summarySanity = document.querySelector('#summary-sanity');
 const cookingRuntime = { active: false, hits: 0, marker: 0, direction: 1, speed: 82 };
+const pauseMenu = document.querySelector('#pause-menu');
+const confirmOverlay = document.querySelector('#confirm-overlay');
 let dialogueSequence = null;
 let eventOverlayKind = null;
+
+/** True while any full-screen choice/transition/pause layer is covering the game. */
+function choiceOverlayOpen() {
+  return runtime.paused || !nightTransition.hidden || !eventOverlay.hidden || !day3SleepChoice.hidden || !cookingOverlay.hidden ||
+    !day5Choice.hidden || !trustChoiceOverlay.hidden || !travelerChoiceOverlay.hidden || !backpackOverlay.hidden ||
+    !confirmOverlay.hidden || !pauseMenu.hidden;
+}
+/** True whenever the world should be frozen: not in free-roam play, or any UI layer is open. */
+function gameplayBlocked() {
+  return introState.phase !== 'playing' || endingRuntime.phase !== 'idle' || !inventoryPanel.hidden || !dialogue.hidden || choiceOverlayOpen();
+}
 
 function showDialogue(message) {
   dialogueSequence = null;
@@ -1152,19 +1188,17 @@ function advanceDialogue() {
     dialogueAction.innerHTML = dialogueSequence.index === dialogueSequence.lines.length - 1 ? 'Close <kbd>E</kbd>' : 'Next <kbd>E</kbd>';
   } else closeDialogue();
 }
-function addItem(item, sound = 'sfx_item_pickup') { gameState.inventory.push(item); renderHud(); AudioManager.playSfx(sound, { volume: 0.65 }); }
-function clueTitle(clue) { return typeof clue === 'string' ? clue : clue.title; }
-function addClue(title, description = title, points = 0, number = null, quiet = false) {
-  gameState.clues = (gameState.clues || []).map(clue => typeof clue === 'string'
-    ? { title: clue, description: clue, points: 0, number: null } : clue);
-  if (gameState.clues.some(clue => clueTitle(clue) === title)) return false;
-  gameState.clues.push({ title, description, points, number });
+function addItem(item, sound = 'sfx_item_pickup') {
+  gameState.inventory.push(item); renderHud(); AudioManager.playSfx(sound, { volume: 0.65 });
+  if (window.Fx) { Fx.sparkle(player.x, player.y - 8, '#ffd35c', 9); Fx.floatText(player.x, player.y - 30, `+ ${item.replace(/ \(Clue\)$/, '')}`, '#f1e7c4'); }
+}
+function addClue(clue) {
+  if (gameState.clues.includes(clue)) return;
+  gameState.clues.push(clue);
   renderHud();
-  if (!quiet) {
-    AudioManager.playSfx('sfx_clue_pickup', { volume: 0.72 });
-    AudioManager.playSfx('sfx_notebook_add', { volume: 0.65 });
-  }
-  return true;
+  if (window.Fx) { Fx.sparkle(player.x, player.y - 12, '#8fd6d6', 10); Fx.floatText(player.x, player.y - 46, 'Clue added to journal', '#8fd6d6'); }
+  AudioManager.playSfx('sfx_clue_pickup', { volume: 0.72 });
+  AudioManager.playSfx('sfx_notebook_add', { volume: 0.65 });
 }
 
 function beginNightTransition() {
@@ -1429,6 +1463,7 @@ function advanceEnding() {
   summaryClues.textContent = String(gameState.clues.length);
   summarySanity.textContent = `${Math.ceil(gameState.sanity)}%`;
   endingSummary.hidden = false;
+  if (window.WildflowerProgress) WildflowerProgress.recordEnding({ route: gameState.endingRoute, clues: gameState.clues.length, sanity: Math.ceil(gameState.sanity) });
 }
 
 function playAgain() {
@@ -1457,7 +1492,7 @@ function startHerdingJob(employer) {
 }
 
 function updateHerding(dt) {
-  if (gameState.day !== 6 || gameState.currentMap !== 'pasture' || !gameState.questState.day6ActiveEmployer || !dialogue.hidden || !trustChoiceOverlay.hidden || !inventoryPanel.hidden) return;
+  if (gameState.day !== 6 || gameState.currentMap !== 'pasture' || !gameState.questState.day6ActiveEmployer || gameplayBlocked()) return;
   herdAnimals.forEach(animal => {
     const dx = animal.x - player.x, dy = animal.y - player.y;
     const distance = Math.hypot(dx, dy) || 1;
@@ -1611,12 +1646,14 @@ function updateBusEscape(dt) {
 
 function updateDay5Night(dt) {
   if (cookingOverlay && !cookingOverlay.hidden) return;
+  runtime.patrolClock += dt;
   patrols.forEach(patrol => {
-    patrol.x = patrol.startX + Math.sin(performance.now() / 1000 * patrol.speed + patrol.phase) * patrol.range;
-    patrol.facing = Math.cos(performance.now() / 1000 * patrol.speed + patrol.phase) >= 0 ? 1 : -1;
+    patrol.x = patrol.startX + Math.sin(runtime.patrolClock * patrol.speed + patrol.phase) * patrol.range;
+    patrol.facing = Math.cos(runtime.patrolClock * patrol.speed + patrol.phase) >= 0 ? 1 : -1;
     if (distanceTo(patrol.x, patrol.y) < 22 && survivalRuntime.invulnerability <= 0) {
       gameState.health = Math.max(0, gameState.health - 50);
       survivalRuntime.invulnerability = 1;
+      if (window.Fx) { Fx.shake(6, 0.35); Fx.flash(); }
     }
   });
   const patrolNearby = patrols.some(patrol => distanceTo(patrol.x, patrol.y) < 142);
@@ -1683,10 +1720,9 @@ function continueEventOverlay() {
     saveDayStart();
   } else if (eventOverlayKind === 'death') {
     if (!restoreDailySave()) {
-      eventOverlayKind = 'death-no-save';
-      eventTitle.textContent = 'You collapsed...';
-      eventMessage.textContent = 'No daily checkpoint is available in this browser.';
-      eventContinueButton.textContent = 'Try Again';
+      // No checkpoint exists (e.g. storage blocked before Day 1 finished): start over rather than soft-lock.
+      eventOverlayKind = null;
+      window.location.reload();
       return;
     }
   } else if (eventOverlayKind === 'day5-sleep') {
@@ -1760,13 +1796,13 @@ function updateCurfew(dt) {
     gunshotFlash.classList.remove('active');
     void gunshotFlash.offsetWidth;
     gunshotFlash.classList.add('active');
+    if (window.Fx) Fx.shake(3, 0.3);
   }
   if (curfewState.alertTimer > 0) {
     curfewState.alertTimer -= dt;
     if (curfewState.alertTimer <= 0) { gunshotAlert.hidden = true; AudioManager.endDanger(); }
   }
-  document.querySelector('#sanity-value').textContent = `${Math.ceil(gameState.sanity)}%`;
-  document.querySelector('#sanity-meter').style.width = `${gameState.sanity}%`;
+  syncMeters();
   if (gameState.sanity <= 0) {
     gameState.sanity = 0;
     curfewState.active = false;
@@ -1787,7 +1823,7 @@ function spawnHallucinations() {
 }
 
 function updateSurvival(dt) {
-  if (introState.phase !== 'playing' || endingRuntime.phase !== 'idle' || !dialogue.hidden || !inventoryPanel.hidden || !nightTransition.hidden || !eventOverlay.hidden || !day3SleepChoice.hidden || !cookingOverlay.hidden || !day5Choice.hidden || !trustChoiceOverlay.hidden || !travelerChoiceOverlay.hidden || !backpackOverlay.hidden) return;
+  if (gameplayBlocked()) return;
   if (survivalRuntime.invulnerability > 0) survivalRuntime.invulnerability = Math.max(0, survivalRuntime.invulnerability - dt);
   if (gameState.food <= 0) gameState.health = Math.max(0, gameState.health - 2 * dt);
 
@@ -1806,8 +1842,7 @@ function updateSurvival(dt) {
     }
   } else survivalRuntime.hallucinations = [];
 
-  document.querySelector('#health-value').textContent = `${Math.ceil(gameState.health)}%`;
-  document.querySelector('#health-meter').style.width = `${gameState.health}%`;
+  syncMeters();
   if (gameState.health <= 0 && !survivalRuntime.deathShown) {
     gameState.health = 0;
     survivalRuntime.deathShown = true;
@@ -1870,7 +1905,11 @@ function readDailySnapshot() {
 
 function refreshContinueButton() {
   const button = document.querySelector('#continue-saved-game');
-  if (button) button.hidden = !readDailySnapshot();
+  const snapshot = readDailySnapshot();
+  if (button) {
+    button.hidden = !snapshot;
+    if (snapshot) button.textContent = `Continue Saved Game · Day ${snapshot.gameState.day}`;
+  }
 }
 
 function clearDailySave() {
@@ -1893,35 +1932,6 @@ function restoreDailySave() {
   flowers.forEach((item, index) => { item.collected = Boolean(snapshot.world.flowers[index]); });
   day3Flowers.forEach((item, index) => { item.collected = Boolean(snapshot.world.day3Flowers[index]); });
   outskirtsFinds.forEach((item, index) => { item.collected = Boolean(snapshot.world.outskirtsFinds[index]); });
-  const obsoleteOutskirtsEntry = /^(?:Cristales|Llave|Foto|Molar|¿Vuela|No renegamos|Toda la historia)\b/i;
-  gameState.clues = (gameState.clues || [])
-    .map(clue => typeof clue === 'string' ? { title: clue, description: clue, points: 0, number: null } : clue)
-    .map(clue => /^Si quieres confiar/i.test(clue.title || '')
-      ? { ...clue, title: 'If you want to trust someone, trust yourself.', description: 'If you want to trust someone, trust yourself.' }
-      : /^Foto de sus padres/i.test(clue.title || '')
-        ? { ...clue, title: 'Photo of his parents with a friend (Lima).', description: 'Photo of his parents with a friend (Lima).' }
-        : clue)
-    .filter(clue => !obsoleteOutskirtsEntry.test(clue.title || ''));
-  gameState.inventory = (gameState.inventory || []).filter(item => !/^(?:Llave torcida|Foto quemada|Molar)\b/i.test(item));
-  if (gameState.day >= 2) {
-    gameState.inventory = gameState.inventory.filter(item => item !== 'Broken Glass (Clue)');
-    outskirtsFinds.filter(item => item.day2Official && item.collected).forEach(item => {
-      if (!gameState.inventory.includes(item.item)) gameState.inventory.push(item.item);
-      addClue(item.clue.title, item.clue.description, item.clue.points, item.clue.number, true);
-    });
-    gameState.questState.brokenGlassCollected = outskirtsFinds.filter(item => item.day2Official && item.collected).length;
-    gameState.questState.day2Complete = gameState.questState.brokenGlassCollected === 3;
-    if (gameState.questState.witnessTalked) {
-      addClue(
-        "Witness Neighbor's Testimony",
-        'He tells you what he saw: the truck, the explosives, and how your parents were taken by force.',
-        2,
-        5,
-        true
-      );
-    }
-  }
-  if (gameState.keyCollected) addClue('Burned Key', 'A blackened key found in the village dirt.', 0, null, true);
   Object.assign(burnedKey, snapshot.world.burnedKey);
   Object.assign(curfewState, snapshot.world.curfewState);
   Object.assign(busEscape, snapshot.world.busEscape);
@@ -1941,6 +1951,10 @@ function restoreDailySave() {
   survivalRuntime.hallucinations = [];
   survivalRuntime.invulnerability = 0;
   survivalRuntime.deathShown = false;
+  runtime.paused = false; runtime.patrolClock = 0;
+  AudioManager.stopEscapeLayer(); AudioManager.endDanger(); audioRuntime.patrolDanger = false;
+  resetStatWatch();
+  pauseMenu.hidden = true; confirmOverlay.hidden = true;
   introState.phase = 'playing';
   gameShell.classList.remove('intro-cutscene');
   titleScreen.hidden = true;
@@ -1965,6 +1979,7 @@ function beginOpeningCutscene() {
   AudioManager.unlock().then(() => AudioManager.playMusic('music_menu', { fadeIn: 0.8 }));
   AudioManager.syncScene(gameState.currentMap, gameState.day, gameState.timeOfDay, gameState.sanity, false, gameState.endingRoute);
   clearDailySave();
+  resetStatWatch();
   titleScreen.hidden = true;
   introState.phase = 'cutscene';
   introState.slideIndex = 0;
@@ -2007,13 +2022,8 @@ function interact() {
     else showDialogue('The keepsakes are in order. The journey is ready to become a memory.');
     return;
   }
-  if (gameState.currentMap === 'marcapomacocha' && gameState.day === 6) {
-    if (distanceTo(marcapomacocha.neighborDoor.x, marcapomacocha.neighborDoor.y + 12) < 68) {
-      enterMap('neighborHome'); return;
-    }
-    if (distanceTo(marcapomacocha.pastureExit.x, marcapomacocha.pastureExit.y) < 70) {
-      enterMap('pasture'); return;
-    }
+  if (gameState.currentMap === 'marcapomacocha' && gameState.day === 6 && distanceTo(marcapomacocha.pastureExit.x, marcapomacocha.pastureExit.y) < 70) {
+    enterMap('pasture'); return;
   }
   if (gameState.currentMap === 'pasture' && gameState.day === 6) {
     if (distanceTo(pasture.returnDoor.x, pasture.returnDoor.y) < 65) { enterMap('marcapomacocha', 'fromPasture'); return; }
@@ -2125,7 +2135,7 @@ function interact() {
     }
     if (gameState.questState.day5Cooked && distanceTo(769, 391) < 88) {
       if (gameState.day === 5) showDay5SleepChoice();
-      else if (gameState.day === 6 && (gameState.questState.day6JobsCompleted.length < employers.length || gameState.questState.day6ActiveEmployer)) showDialogue('I should finish helping the three villagers before I sleep.');
+      else if (gameState.day === 6 && gameState.questState.day6JobsCompleted.length < employers.length) showDialogue('I should finish helping the three villagers before I sleep.');
       else if (gameState.day === 6) showDay6Reflection();
       else showDialogue('I have said my goodbyes. The road is waiting outside.');
       return;
@@ -2164,8 +2174,8 @@ function interact() {
       } else if (!gameState.tableSuppliesCollected) {
         gameState.tableSuppliesCollected = true;
         addItem('Family Papers (Clue)'); addItem('Money'); addItem('Food supplies');
-        addClue('If you want to trust someone, trust yourself.');
-        addClue('Photo of his parents with a friend (Lima).');
+        addClue('Si quieres confiar en alguien, confía en ti mismo.');
+        addClue('Foto de sus padres con un amigo (Lima).');
         gameState.food = Math.min(100, gameState.food + 30);
         renderHud();
         showDialogue('You gather the family papers, some money, and the food they left for you.');
@@ -2190,19 +2200,9 @@ function interact() {
   }
 
   if (gameState.currentMap === 'village' && gameState.day === 2 && distanceTo(witnessNeighbor.x, witnessNeighbor.y) < 56) {
-    if (!gameState.questState.witnessTalked) {
-      gameState.questState.witnessTalked = true;
-      addClue(
-        "Witness Neighbor's Testimony",
-        'He tells you what he saw: the truck, the explosives, and how your parents were taken by force.',
-        2,
-        5
-      );
-      renderHud();
-      showDialogueSequence(witnessNeighbor.lines);
-    } else {
-      showDialogue('The witness repeats that the truck carried explosives and that your parents were taken by force.');
-    }
+    gameState.questState.witnessTalked = true;
+    renderHud();
+    showDialogueSequence(witnessNeighbor.lines);
     return;
   }
   if (curfewState.active && distanceTo(safeDoor.x, safeDoor.y) < 58) { reachNeighborSafety(); return; }
@@ -2213,29 +2213,22 @@ function interact() {
     if (find) {
       find.collected = true;
       if (find.clue) {
-        if (find.day2Official) {
-          gameState.questState.brokenGlassCollected++;
-          addItem(find.item);
-          addClue(find.clue.title, find.clue.description, find.clue.points, find.clue.number);
-          const reveal = find.kind === 'glass'
-            ? "A shard from the truck's headlight. This marks the exact spot where it happened."
-            : find.kind === 'tracks'
-              ? 'These deep tire tracks show which way the truck headed.'
-              : "It's Mom's shawl. Your parents were here. Grief rises as you hold it.";
-          if (gameState.questState.brokenGlassCollected >= 3) {
-            gameState.questState.day2Complete = true;
-            showDialogue(`${reveal} I found all three road clues. I should return home and sleep.`);
-          } else {
-            showDialogue(reveal);
-          }
-          renderHud();
-        } else {
-          addClue(find.clue.title, find.clue.description, find.clue.points, find.clue.number);
-          showDialogue(`You record “${find.clue.title}” in the clue journal.`);
-        }
+        addClue(find.clue);
+        showDialogue(`You record “${find.clue}” in the clue journal.`);
+        renderHud();
         return;
       }
-      if (find.kind === 'berries') {
+      if (find.kind === 'glass') {
+        gameState.questState.brokenGlassCollected++;
+        addItem(find.item);
+        addClue('Cristales rotos');
+        if (gameState.questState.brokenGlassCollected === 3) {
+          gameState.questState.day2Complete = true;
+          showDialogue('That is all three pieces of broken glass. You should return home and sleep.');
+        } else {
+          showDialogue(`You collect a sharp fragment from the road. (${gameState.questState.brokenGlassCollected}/3 Broken Glass)`);
+        }
+      } else if (find.kind === 'berries') {
         gameState.food = Math.min(100, gameState.food + 10);
         addItem(find.item);
         showDialogue('You find a handful of wild berries. (+10 Food)');
@@ -2301,29 +2294,83 @@ function interact() {
     return;
   }
   if (gameState.keySpawned && !burnedKey.collected && distanceTo(burnedKey.x, burnedKey.y) < 46) {
-    burnedKey.collected = true; gameState.keyCollected = true; addItem('Burned Key'); addClue('Burned Key', 'A blackened key found in the village dirt.');
+    burnedKey.collected = true; gameState.keyCollected = true; addItem('Burned Key'); addClue('Llave torcida');
     showDialogue('The blackened key is warm from the sun. You put it in your pocket.');
   }
 }
 
+/* HUD helpers: cache DOM lookups and only touch the DOM when a value actually changed. */
+const hudCache = new Map();
+const hudValues = new Map();
+function hudEl(selector) {
+  let element = hudCache.get(selector);
+  if (!element) { element = document.querySelector(selector); hudCache.set(selector, element); }
+  return element;
+}
+function setText(selector, value) {
+  const text = String(value);
+  if (hudValues.get(selector) === text) return;
+  hudValues.set(selector, text);
+  const element = hudEl(selector); if (element) element.textContent = text;
+}
+function setWidth(selector, percent) {
+  const width = `${Math.max(0, Math.min(100, percent))}%`;
+  const key = `${selector}:w`;
+  if (hudValues.get(key) === width) return;
+  hudValues.set(key, width);
+  const element = hudEl(selector); if (element) element.style.width = width;
+}
+function fillList(selector, items) {
+  const key = `${selector}:list`, signature = items.join('\u0001');
+  if (hudValues.get(key) === signature) return;
+  hudValues.set(key, signature);
+  const list = hudEl(selector); list.replaceChildren();
+  items.forEach(item => { const li = document.createElement('li'); li.textContent = item; list.append(li); });
+}
+/** Lightweight per-frame meter refresh for systems that change sanity/health every frame. */
+function syncMeters() {
+  setText('#sanity-value', `${Math.ceil(gameState.sanity)}%`);
+  setWidth('#sanity-meter', gameState.sanity);
+  setText('#health-value', `${Math.ceil(gameState.health)}%`);
+  setWidth('#health-meter', gameState.health);
+  trackStatChanges();
+}
+/** Floating "+8 sanity" style feedback (and a hit flash/shake) when a stat jumps. Slow drains stay silent. */
+const statWatch = { sanity: null, food: null, health: null, money: null };
+function resetStatWatch() { statWatch.sanity = statWatch.food = statWatch.health = statWatch.money = null; }
+function trackStatChanges() {
+  const watching = statWatch.sanity !== null && introState.phase === 'playing' && window.Fx;
+  if (watching) {
+    const announce = (key, label, goodColor, threshold) => {
+      const delta = gameState[key] - statWatch[key];
+      if (Math.abs(delta) < threshold) return;
+      Fx.floatText(player.x, player.y - 34, `${delta > 0 ? '+' : '-'}${Math.round(Math.abs(delta))} ${label}`, delta > 0 ? goodColor : '#e8806f');
+    };
+    announce('sanity', 'sanity', '#c1b0ff', 3); announce('food', 'food', '#a8d98a', 3);
+    announce('health', 'health', '#ff9a8a', 3); announce('money', 'S/', '#ffd35c', 1);
+    if (gameState.health - statWatch.health <= -3) { Fx.shake(5, 0.3); Fx.flash(); }
+  }
+  statWatch.sanity = gameState.sanity; statWatch.food = gameState.food; statWatch.health = gameState.health; statWatch.money = gameState.money;
+}
+
 function renderHud() {
-  document.querySelector('#day-value').textContent = gameState.day;
-  document.querySelector('#location-value').textContent = maps[gameState.currentMap].location;
-  document.querySelector('#sanity-value').textContent = `${gameState.sanity}%`;
-  document.querySelector('#food-value').textContent = `${gameState.food}%`;
-  document.querySelector('#health-value').textContent = `${Math.ceil(gameState.health)}%`;
-  document.querySelector('#sanity-meter').style.width = `${gameState.sanity}%`;
-  document.querySelector('#food-meter').style.width = `${gameState.food}%`;
-  document.querySelector('#health-meter').style.width = `${gameState.health}%`;
-  document.querySelector('#quest-day-label').textContent = `DAY ${gameState.day}`;
+  setText('#day-value', gameState.day);
+  setText('#location-value', maps[gameState.currentMap].location);
+  setText('#sanity-value', `${gameState.sanity}%`);
+  setText('#food-value', `${gameState.food}%`);
+  setText('#health-value', `${Math.ceil(gameState.health)}%`);
+  setWidth('#sanity-meter', gameState.sanity);
+  setWidth('#food-meter', gameState.food);
+  setWidth('#health-meter', gameState.health);
+  setText('#quest-day-label', `DAY ${gameState.day}`);
   let objective;
   if (gameState.day === 1) {
     objective = gameState.questState.neighborsTalked.length === neighbors.length
       ? 'Task: Return home and go to sleep'
       : `Task: Ask the neighbors about your parents (${gameState.questState.neighborsTalked.length}/3)`;
   } else if (gameState.day === 2) {
-    if (!gameState.questState.witnessTalked) objective = 'Day 2: Talk to the witness outside your house.';
-    else if (gameState.questState.brokenGlassCollected < 3) objective = `Day 2: Search the Village Outskirts for clues (${gameState.questState.brokenGlassCollected}/3 road clues found).`;
+    if (!gameState.questState.witnessTalked) objective = 'Day 2: Find the witness near your house.';
+    else if (gameState.questState.brokenGlassCollected < 3) objective = `Day 2: Search the Village Outskirts for clues (${gameState.questState.brokenGlassCollected}/3 Broken Glass)`;
     else objective = 'Day 2: Return home and go to sleep.';
   } else if (gameState.day === 3) {
     objective = gameState.timeOfDay === 'day'
@@ -2349,35 +2396,16 @@ function renderHud() {
   } else if (gameState.day === 7) objective = 'Day 7: Say goodbye to your neighbor and head to the road.';
   else if (gameState.day === 8) objective = gameState.day8BackpackSorted ? 'Day 8: Remember the journey.' : 'Day 8: Unpack and organize your backpack.';
   else objective = `Day ${gameState.day}: The next part of the journey lies ahead.`;
-  document.querySelector('#objective-value').textContent = objective;
-  document.querySelector('#money-hud').hidden = gameState.day < 5;
-  document.querySelector('#money-value').textContent = `Money: S/ ${gameState.money}`;
-  document.querySelector('#inventory-count').textContent = gameState.inventory.length;
-  document.querySelector('#clue-count').textContent = gameState.clues.length;
-  document.querySelector('#inventory-empty').hidden = gameState.inventory.length > 0;
-  const list = document.querySelector('#inventory-list'); list.replaceChildren();
-  gameState.inventory.forEach(item => { const li = document.createElement('li'); li.textContent = item; list.append(li); });
-  document.querySelector('#journal-empty').hidden = gameState.clues.length > 0;
-  const clueList = document.querySelector('#clue-list'); clueList.replaceChildren();
-  gameState.clues.forEach(clue => {
-    const entry = typeof clue === 'string' ? { title: clue, description: '', points: 0, number: null } : clue;
-    const li = document.createElement('li'); li.className = 'journal-entry';
-    if (entry.number) {
-      const meta = document.createElement('small');
-      const pointLabel = `${entry.points} ${entry.points === 1 ? 'pt' : 'pts'}`;
-      meta.textContent = `CLUE #${entry.number} · ${pointLabel}`;
-      const title = document.createElement('strong'); title.textContent = entry.title;
-      const description = document.createElement('p'); description.textContent = entry.description;
-      li.append(meta, title, description);
-    } else {
-      const title = document.createElement('strong'); title.textContent = entry.title;
-      li.append(title);
-      if (entry.description && entry.description !== entry.title) {
-        const description = document.createElement('p'); description.textContent = entry.description; li.append(description);
-      }
-    }
-    clueList.append(li);
-  });
+  setText('#objective-value', objective);
+  hudEl('#money-hud').hidden = gameState.day < 5;
+  setText('#money-value', `Money: S/ ${gameState.money}`);
+  setText('#inventory-count', gameState.inventory.length);
+  setText('#clue-count', gameState.clues.length);
+  hudEl('#inventory-empty').hidden = gameState.inventory.length > 0;
+  fillList('#inventory-list', gameState.inventory);
+  hudEl('#journal-empty').hidden = gameState.clues.length > 0;
+  fillList('#clue-list', gameState.clues);
+  trackStatChanges();
 }
 
 function setInventoryView(view) {
@@ -2402,7 +2430,12 @@ document.querySelector('#inventory-tab').addEventListener('click', () => { Audio
 document.querySelector('#journal-tab').addEventListener('click', () => { AudioManager.playSfx('ui_menu_move', { volume: 0.35 }); setInventoryView('journal'); });
 dialogueAction.addEventListener('click', advanceDialogue);
 document.querySelector('#continue-day-button').addEventListener('click', finishNightTransition);
-document.querySelector('#start-game').addEventListener('click', beginOpeningCutscene);
+document.querySelector('#start-game').addEventListener('click', () => {
+  // Starting over deletes the checkpoint, so never do it silently.
+  if (readDailySnapshot() && typeof askConfirm === 'function') {
+    askConfirm('Start a new game?', 'Your saved game will be erased and the story will begin again.', 'Erase and start over', beginOpeningCutscene);
+  } else beginOpeningCutscene();
+});
 document.querySelector('#continue-saved-game').addEventListener('click', () => {
   AudioManager.unlock();
   restoreDailySave();
@@ -2426,7 +2459,8 @@ document.addEventListener('click', event => {
 
 window.addEventListener('keydown', event => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key)) event.preventDefault();
+  const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
+  if (!typing && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key)) event.preventDefault();
   if (event.key === 'F8') {
     event.preventDefault();
     audioDebugPanel.hidden = !audioDebugPanel.hidden;
@@ -2434,6 +2468,9 @@ window.addEventListener('keydown', event => {
     keysDown.clear();
     return;
   }
+  // Pause/mute/inventory shortcuts live in ui-extras.js; it returns true when it used the key.
+  if (typeof handleGlobalShortcut === 'function' && handleGlobalShortcut(event, key)) return;
+  if (typing) return;
   if (introState.phase === 'title') return;
   if (introState.phase === 'cutscene') {
     if ((key === 'e' || event.code === 'Space') && !event.repeat) advanceCutscene();
@@ -2465,7 +2502,14 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (!day3SleepChoice.hidden) return;
-  if (key === 'Escape') { AudioManager.playSfx('ui_cancel', { volume: 0.4 }); closeDialogue(); setInventoryOpen(false); return; }
+  if (key === 'Escape') {
+    // Esc closes dialogue/inventory first; with nothing open it opens the pause menu.
+    const closedSomething = !dialogue.hidden || !inventoryPanel.hidden;
+    AudioManager.playSfx('ui_cancel', { volume: 0.4 });
+    closeDialogue(); setInventoryOpen(false);
+    if (!closedSomething && typeof openPauseMenu === 'function') openPauseMenu();
+    return;
+  }
   if (!inventoryPanel.hidden) return;
   if ((key === 'e' || event.code === 'Space') && !event.repeat) { if (dialogue.hidden) interact(); else advanceDialogue(); return; }
   keysDown.add(key);
@@ -2477,40 +2521,60 @@ window.addEventListener('blur', () => keysDown.clear());
    Main loop
    -------------------------------------------------------------------------- */
 let lastFrame = 0;
+let frameErrorLogged = false;
 function frame(timestamp) {
-  const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
-  lastFrame = timestamp;
-  if (introState.phase === 'fadeout') {
-    introState.fade = Math.min(1, introState.fade + dt / 0.85);
-    if (introState.fade >= 1) introState.phase = 'reveal';
-  } else if (introState.phase === 'reveal') {
-    introState.fade = Math.max(0, introState.fade - dt / 0.7);
-    if (introState.fade <= 0) finishOpeningCutscene();
-  }
-  updateEnding(dt);
-  updateCurfew(dt);
-  updatePlayer(dt);
-  updateHerding(dt);
-  updateBusEscape(dt);
-  updateCooking(dt);
-  updateSurvival(dt);
-  AudioManager.syncScene(gameState.currentMap, gameState.day, gameState.timeOfDay, gameState.sanity, curfewState.active, gameState.endingRoute);
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (introState.phase === 'cutscene' || introState.phase === 'fadeout') drawOpeningCutscene();
-  else if (endingRuntime.phase === 'slides' || endingRuntime.phase === 'summary') drawEndingVignette();
-  else {
-    maps[gameState.currentMap].draw(); drawHallucinations(); drawPlayer();
-    if (endingRuntime.phase === 'fadeout') {
-      ctx.fillStyle = `rgba(0,0,0,${endingRuntime.fade})`;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-    if (curfewState.active && gameState.currentMap === 'village') drawCurfewOverlay();
-    if (introState.phase === 'reveal') {
-      ctx.fillStyle = `rgba(0,0,0,${introState.fade})`;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-  }
+  // Schedule first so one bad frame can never freeze the whole game.
   requestAnimationFrame(frame);
+  const rawDt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
+  lastFrame = timestamp;
+  const dt = runtime.paused ? 0 : rawDt;
+  let saved = false;
+  try {
+    if (introState.phase === 'fadeout') {
+      introState.fade = Math.min(1, introState.fade + dt / 0.85);
+      if (introState.fade >= 1) introState.phase = 'reveal';
+    } else if (introState.phase === 'reveal') {
+      introState.fade = Math.max(0, introState.fade - dt / 0.7);
+      if (introState.fade <= 0) finishOpeningCutscene();
+    }
+    // Hazards only advance while the player can actually act (no dialogue/inventory/pause).
+    const worldDt = gameplayBlocked() ? 0 : dt;
+    updateEnding(dt);
+    updateCurfew(worldDt);
+    updatePlayer(dt);
+    updateHerding(dt);
+    updateBusEscape(worldDt);
+    updateCooking(dt);
+    updateSurvival(dt);
+    if (window.Fx) Fx.update(dt);
+    AudioManager.syncScene(gameState.currentMap, gameState.day, gameState.timeOfDay, gameState.sanity, curfewState.active, gameState.endingRoute);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (introState.phase === 'cutscene' || introState.phase === 'fadeout') drawOpeningCutscene();
+    else if (endingRuntime.phase === 'slides' || endingRuntime.phase === 'summary') drawEndingVignette();
+    else {
+      ctx.save(); saved = true;
+      if (window.Fx) Fx.applyShake(ctx);
+      maps[gameState.currentMap].draw(); drawHallucinations(); drawPlayer();
+      if (window.Fx) Fx.draw(ctx);
+      ctx.restore(); saved = false;
+      if (window.Fx && introState.phase === 'playing' && endingRuntime.phase === 'idle') {
+        Fx.drawOverlays(ctx, canvas.width, canvas.height, gameState.sanity, gameState.health, timestamp);
+      }
+      if (endingRuntime.phase === 'fadeout') {
+        ctx.fillStyle = `rgba(0,0,0,${endingRuntime.fade})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      if (curfewState.active && gameState.currentMap === 'village') drawCurfewOverlay();
+      if (introState.phase === 'reveal') {
+        ctx.fillStyle = `rgba(0,0,0,${introState.fade})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+  } catch (error) {
+    if (saved) ctx.restore();
+    ctx.globalAlpha = 1;
+    if (!frameErrorLogged) { frameErrorLogged = true; console.error('[Wildflower] A frame failed; the game keeps running.', error); }
+  }
 }
 refreshContinueButton();
 renderHud();

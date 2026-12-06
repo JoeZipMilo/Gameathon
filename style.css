@@ -16,7 +16,6 @@ button { color:var(--ink); font:inherit; cursor:pointer; }.inventory-button { ma
 .controls-hint { position:absolute; left:14px; bottom:12px; padding:7px 9px; background:#141612d9; color:#bbb9a8; font-size:10px; }.controls-hint span { padding:0 5px; color:var(--amber); }
 .inventory-panel { position:absolute; inset:0; z-index:3; display:grid; place-items:center; padding:20px; background:#090a08b8; }.inventory-panel[hidden] { display:none; }.inventory-card { width:min(380px,100%); min-height:170px; padding:20px; border:1px solid #746b50; background:#181a16; box-shadow:0 12px 42px #000b; }.panel-heading { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid #383a31; }.panel-heading h2 { margin:0; font-size:14px; font-weight:500; }.panel-heading button { border:0; background:none; font-size:21px; }.inventory-panel p,.inventory-panel li { color:#bcb9a9; font-size:11px; line-height:1.8; }.inventory-panel ul { margin:10px 0 0; padding-left:18px; }
 .journal-tabs { display:flex; gap:8px; padding:12px 0 4px; border-bottom:1px solid #383a31; }.journal-tabs button { padding:7px 10px; border:1px solid transparent; background:transparent; color:#aaa996; font-size:10px; }.journal-tabs button.active { border-color:#635a43; background:#292920; color:#e8dfc7; }.journal-tabs span { margin-left:5px; color:var(--amber); }.journal-view li { padding:3px 0; }
-.journal-entry { display:grid; gap:4px; margin:0 0 12px; padding:8px 0 12px; border-bottom:1px solid #37392f; list-style:none; }.journal-entry small { color:var(--amber); font-size:8px; letter-spacing:.1em; }.journal-entry strong { color:#e4dcc6; font-size:11px; font-weight:500; }.journal-entry p { margin:0; color:#bcb9a9; font-size:10px; line-height:1.65; }
 .dialogue { display:flex; gap:18px; align-items:center; min-height:78px; padding:12px 16px; border:1px solid var(--line); border-top:0; background:#1b1d19; }.dialogue .speaker { flex:none; color:var(--amber); }.dialogue p { flex:1; margin:0; color:#e3dfd0; font-size:13px; line-height:1.55; }.dialogue button { flex:none; padding:7px 9px; border:1px solid #4a4c40; background:transparent; color:#aaa996; font-size:10px; }.dialogue kbd { margin-left:5px; color:var(--amber); font:inherit; }
 .footer-note { padding:11px 2px 0; color:#97917b; font-size:10px; letter-spacing:.04em; }
 .title-screen { position:fixed; inset:0; z-index:30; display:grid; place-items:center; overflow:hidden; padding:24px; background:radial-gradient(ellipse at 50% 43%,#252a26 0%,#151815 43%,#070807 100%); color:var(--ink); }.title-screen[hidden] { display:none; }.title-screen::before { position:absolute; inset:auto -5% 0; height:38%; content:""; background:#11140f; clip-path:polygon(0 70%,10% 54%,19% 67%,31% 35%,44% 63%,58% 22%,71% 58%,83% 33%,100% 65%,100% 100%,0 100%); opacity:.8; }.title-screen::after { position:absolute; inset:0; content:""; pointer-events:none; background:linear-gradient(90deg,#08090855 0 1px,transparent 1px 4px); opacity:.12; }
@@ -38,3 +37,80 @@ button { color:var(--ink); font:inherit; cursor:pointer; }.inventory-button { ma
 @keyframes night-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
 @media(max-width:680px) { body { padding:10px; }.hud { flex-wrap:wrap; gap:8px; }.hud-item { padding:4px 10px; }.hud-item.location { min-width:55%; }.meter { min-width:100px; }.inventory-button { margin-left:auto; }.controls-hint { font-size:8px; }.dialogue { gap:10px; }.dialogue p { font-size:11px; }.quest-bar { align-items:flex-start; font-size:10px; }.quest-bar strong { line-height:1.5; }.cutscene-caption { right:10px; bottom:10px; left:10px; gap:7px 10px; padding:12px; }.cutscene-caption p { font-size:11px; }.cutscene-caption button { padding:7px; } }
 @media(max-width:700px) { .backpack-card { padding:16px; }.backpack-layout { grid-template-columns:1fr; gap:16px; }.backpack-grid { width:min(100%,380px); margin:auto; }.backpack-pieces { grid-template-columns:1fr 1fr; }.ending-card,.summary-card { padding:22px 18px; }.ending-card p { min-height:100px; font-size:12px; } }
+
+
+/* ==========================================================================
+   Enhancements (menus, scaling, touch controls, accessibility, polish)
+   ========================================================================== */
+html { -webkit-text-size-adjust:100%; }
+body { touch-action:manipulation; font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+
+/* Scale the whole game to the window so the canvas never overflows short screens. */
+.game-shell { width:min(1040px,100%,max(520px,calc((100vh - 295px) * 16 / 9))); width:min(1040px,100%,max(520px,calc((100dvh - 295px) * 16 / 9))); }
+
+/* The HUD wraps instead of overflowing when the window is narrower than its contents. */
+.hud { flex-wrap:wrap; row-gap:8px; }
+
+/* Keyboard focus is visible everywhere. */
+button:focus-visible,input:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+button:disabled { opacity:.45; cursor:not-allowed; }
+
+/* HUD icon buttons */
+.icon-button { margin-left:8px; min-width:40px; padding:9px 10px; border:1px solid #67624c; background:transparent; font-size:12px; line-height:1; }
+.icon-button:hover { background:#2b2b22; }
+.icon-button[aria-pressed="true"] { color:var(--muted); }
+.hud-item { transition:background .2s; }
+.meter-track span { transition:width .25s ease-out; }
+
+/* Title screen extras */
+.title-progress { display:block; margin:-14px auto 20px; max-width:560px; color:#c9b77f; font-size:10px; letter-spacing:.06em; line-height:1.7; }
+.title-progress[hidden] { display:none; }
+.title-keys { display:block; margin:26px auto 0; max-width:520px; color:#8d8a78; font-size:9px; letter-spacing:.06em; line-height:1.9; }
+.title-keys kbd { margin:0 1px; }
+.title-card button { margin:4px 6px; }
+
+/* Pause + confirm overlays */
+.pause-overlay { z-index:45; }
+.confirm-overlay { z-index:55; }
+.pause-card { width:min(520px,100%); }
+.pause-card p { margin-bottom:22px; }
+.pause-sliders { display:grid; gap:10px; max-width:360px; margin:0 auto 24px; text-align:left; }
+.pause-sliders label { display:grid; grid-template-columns:78px 1fr; align-items:center; gap:12px; color:#bdb7a2; font-size:11px; }
+.pause-sliders input[type="range"] { width:100%; accent-color:var(--amber); }
+.pause-buttons,.choice-buttons { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.pause-buttons button { min-width:150px; padding:12px 16px; border:1px solid #81724e; background:#292a22; font-size:11px; }
+.pause-buttons button:hover:not(:disabled) { border-color:var(--amber); background:#363427; }
+.pause-keys { display:block; margin-top:26px; color:#7e7b6b; font-size:9px; line-height:2; letter-spacing:.05em; }
+.pause-keys kbd { margin:0 1px; }
+.summary-note { min-height:1.5em; margin:-8px 0 22px; color:#d9c78d; }
+.cooking-tap { display:none; margin:14px auto 0; padding:14px 26px; border:1px solid #81724e; background:#2d3226; font-size:13px; }
+body.has-touch .cooking-tap { display:block; }
+
+/* Touch controls: floating over the canvas in landscape, docked beneath it on narrow portrait screens. */
+.touch-controls { position:absolute; inset:auto 0 0 0; z-index:2; display:flex; align-items:flex-end; justify-content:space-between; padding:14px 18px; pointer-events:none; }
+.touch-controls[hidden] { display:none; }
+.touch-controls > * { pointer-events:auto; touch-action:none; }
+.touch-stick { position:relative; width:128px; height:128px; border-radius:50%; border:2px solid #b8a56a66; background:radial-gradient(circle,#2a2b2255 0%,#14151166 100%); }
+.touch-knob { position:absolute; left:50%; top:50%; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; border:2px solid #dfbb55aa; background:#dfbb5533; box-shadow:0 2px 10px #0008; transition:transform .06s linear; }
+.touch-action { width:84px; height:84px; border-radius:50%; border:2px solid #dfbb55cc; background:#3a3523dd; color:#f4e8c1; font-size:26px; font-weight:600; box-shadow:0 2px 12px #0009; }
+.touch-action:active { background:#6b5c2ddd; transform:scale(.96); }
+body.has-touch .controls-hint { display:none; }
+@media (max-width:700px) and (orientation:portrait) {
+  .touch-controls { position:static; padding:12px 18px 16px; background:#1b1d19; border-top:1px solid var(--line); }
+  .icon-button { margin-left:6px; }
+}
+@media (max-height:520px) {
+  body { padding:6px; }
+  .footer-note,.controls-hint { display:none; }
+  .hud { min-height:56px; padding:6px 10px; }
+  .touch-stick { width:104px; height:104px; }
+  .touch-action { width:70px; height:70px; }
+  .game-shell { width:min(1040px,100%,max(440px,calc((100vh - 190px) * 16 / 9))); }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+  .gunshot-flash.active { animation:none; opacity:.25; }
+}
+.inventory-button { white-space:nowrap; }

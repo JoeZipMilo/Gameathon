@@ -1,4 +1,7 @@
-/* Audio layer for Wildflower. Missing files resolve to silent buffers. */
+/* Audio layer for Wildflower.
+ * Sounds come from assets/audio/* when those files exist; otherwise they are synthesised by
+ * synth-audio.js (WildflowerSynth) so the game is never silent. Volume/mute settings persist
+ * in localStorage. */
 (function (global) {
   'use strict';
 
@@ -39,6 +42,27 @@
   let currentScene = null, unlocked = false, muted = false, mood = 100, dangerActive = false;
   const bufferCache = new Map();
   const silentBuffer = () => context.createBuffer(1, context.sampleRate, context.sampleRate);
+  const SETTINGS_KEY = 'wildflower-settings-v1';
+  const listeners = new Set();
+  // Browsers block fetch() on file:// pages, and after three failed loads we assume no audio pack is installed and stop probing the network.
+  let fileFailures = 0, fileSuccesses = 0;
+  const filesLikelyMissing = () => global.location.protocol === 'file:' || (fileSuccesses === 0 && fileFailures >= 3);
+
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(global.localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (!saved || typeof saved !== 'object') return;
+      ['master', 'music', 'ambience', 'sfx'].forEach(key => { if (Number.isFinite(saved[key])) config[key] = Math.max(0, Math.min(1, saved[key])); });
+      muted = Boolean(saved.muted);
+    } catch (error) { /* Settings are optional. */ }
+  }
+  function saveSettings() {
+    try { global.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ master: config.master, music: config.music, ambience: config.ambience, sfx: config.sfx, muted })); } catch (error) { /* Storage is optional. */ }
+    listeners.forEach(fn => { try { fn(getSettings()); } catch (error) { /* ignore listener errors */ } });
+  }
+  function getSettings() { return { master: config.master, music: config.music, ambience: config.ambience, sfx: config.sfx, muted }; }
+  function onSettingsChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+  loadSettings();
 
   function ensureContext() {
     if (context) return true;
@@ -68,13 +92,27 @@
     if (bufferCache.has(name)) return bufferCache.get(name);
     const path = catalog[name];
     if (!path) { console.warn(`[AudioManager] Unknown sound "${name}".`); return silentBuffer(); }
-    const pending = fetch(path).then(response => {
+    const synthesise = () => new Promise(resolve => {
+      // Defer so a heavier loop (music) never blocks the frame that asked for it.
+      setTimeout(() => {
+        try {
+          const made = global.WildflowerSynth && global.WildflowerSynth.generate(name, context.sampleRate);
+          if (!made) return resolve(silentBuffer());
+          const buffer = context.createBuffer(1, made.data.length, made.sampleRate);
+          buffer.copyToChannel(made.data, 0);
+          resolve(buffer);
+        } catch (error) { console.warn(`[AudioManager] Could not synthesise "${name}".`, error); resolve(silentBuffer()); }
+      }, 0);
+    });
+    const pending = (filesLikelyMissing() ? Promise.reject(new Error('audio pack not installed')) : fetch(path).then(response => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.arrayBuffer();
-    }).then(data => context.decodeAudioData(data)).catch(error => {
-      console.warn(`[AudioManager] Missing or unreadable asset "${path}"; using silence.`, error.message);
-      return silentBuffer();
-    });
+    }).then(data => context.decodeAudioData(data)).then(buffer => { fileSuccesses++; return buffer; }))
+      .catch(error => {
+        fileFailures++;
+        if (fileFailures <= 1) console.info(`[AudioManager] No audio file for "${name}" (${error.message}); using synthesised sound.`);
+        return synthesise();
+      });
     bufferCache.set(name, pending);
     return pending;
   }
@@ -165,11 +203,13 @@
     ramp(musicBus.gain, config.music, seconds); ramp(ambienceBus.gain, config.ambience * (mood < 30 ? 0.82 : 1), seconds); ramp(sfxBus.gain, config.sfx, seconds);
   }
 
-  function setMasterVolume(value) { config.master = Math.max(0, Math.min(1, Number(value))); applyVolumes(); }
-  function setMusicVolume(value) { config.music = Math.max(0, Math.min(1, Number(value))); applyVolumes(); }
-  function setAmbienceVolume(value) { config.ambience = Math.max(0, Math.min(1, Number(value))); applyVolumes(); }
-  function setSfxVolume(value) { config.sfx = Math.max(0, Math.min(1, Number(value))); applyVolumes(); }
-  function toggleMute() { muted = !muted; applyVolumes(0.1); return muted; }
+  const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
+  function setMasterVolume(value) { config.master = clamp01(value); applyVolumes(); saveSettings(); }
+  function setMusicVolume(value) { config.music = clamp01(value); applyVolumes(); saveSettings(); }
+  function setAmbienceVolume(value) { config.ambience = clamp01(value); applyVolumes(); saveSettings(); }
+  function setSfxVolume(value) { config.sfx = clamp01(value); applyVolumes(); saveSettings(); }
+  function toggleMute() { muted = !muted; applyVolumes(0.1); saveSettings(); return muted; }
+  function isMuted() { return muted; }
 
   function setMood(value) {
     mood = Math.max(0, Math.min(100, Number(value)));
@@ -249,6 +289,13 @@
         else playSfx(name, { distance: name.includes('distant') ? 0.85 : 0, pitchVariation: name === 'sfx_dialogue_blip' ? 0.08 : 0 });
       }); grid.append(button);
     });
+    panel.querySelectorAll('[data-audio-volume]').forEach(slider => { slider.value = config[slider.dataset.audioVolume] ?? slider.value; });
+    const muteButton = panel.querySelector('[data-audio-mute]');
+    if (muteButton) muteButton.textContent = muted ? 'Unmute' : 'Mute';
+    onSettingsChange(settings => {
+      panel.querySelectorAll('[data-audio-volume]').forEach(slider => { slider.value = settings[slider.dataset.audioVolume]; });
+      if (muteButton) muteButton.textContent = settings.muted ? 'Unmute' : 'Mute';
+    });
     panel.querySelectorAll('[data-audio-volume]').forEach(slider => slider.addEventListener('input', () => {
       const setters = { master: setMasterVolume, music: setMusicVolume, ambience: setAmbienceVolume, sfx: setSfxVolume };
       setters[slider.dataset.audioVolume]?.(slider.value);
@@ -258,6 +305,13 @@
     });
   }
 
-  const AudioManager = { catalog, config, unlock, playMusic, stopMusic, playAmbience, stopAmbience, playSfx, setMasterVolume, setMusicVolume, setAmbienceVolume, setSfxVolume, toggleMute, setMood, syncScene, startEscapeLayer, stopEscapeLayer, beginDanger, endDanger, initDebugPanel };
+  const AudioManager = { catalog, config, getSettings, onSettingsChange, isMuted, unlock, playMusic, stopMusic, playAmbience, stopAmbience, playSfx, setMasterVolume, setMusicVolume, setAmbienceVolume, setSfxVolume, toggleMute, setMood, syncScene, startEscapeLayer, stopEscapeLayer, beginDanger, endDanger, initDebugPanel };
   global.AudioManager = AudioManager;
+
+  // Do not burn audio (or battery) while the tab is hidden.
+  global.document.addEventListener('visibilitychange', () => {
+    if (!context || !unlocked) return;
+    if (global.document.hidden) context.suspend().catch(() => {});
+    else context.resume().catch(() => {});
+  });
 })(window);
