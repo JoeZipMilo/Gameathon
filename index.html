@@ -1,0 +1,2570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Byzantine Falls</title>
+<style>
+:root{
+  --pur:#a24bff; --pc:#a24bff; --pur2:#5a1f9a; --gold:#e8b84a; --gold2:#ffd35c; --red:#ff5a4d; --grn:#5fd38a;
+  --panel:rgba(16,10,30,.78); --line:rgba(232,184,74,.3); --txt:#f1ecf8; --dim:#a497b8;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c0a18;color:var(--txt);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas#c.drag{cursor:grabbing} canvas#c.aim{cursor:crosshair}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 24px rgba(0,0,0,.45)}
+button{font:inherit;color:inherit;cursor:pointer}
+.hidden{display:none!important}
+kbd{font:700 10px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:0 4px;margin-left:3px}
+.serif{font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+
+/* HUD: panels are click-through; only their buttons catch clicks */
+#hud{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:stretch;z-index:5;pointer-events:none}
+#hud button,#hud input,#hud .musctl,#send button,#send input,#diplo button,#props button,#facts .fr,#legendBtn,#legend button{pointer-events:auto}
+.side{padding:8px 14px;min-width:360px}
+.side{border-color:var(--pc)!important;box-shadow:0 6px 24px rgba(0,0,0,.45),0 0 14px -4px var(--pc)}
+.side .lbl{font-weight:800;letter-spacing:.12em;font-size:12px;display:flex;align-items:center;gap:8px;color:#fff}
+.side .lbl i{width:10px;height:10px;border-radius:3px;display:inline-block;background:var(--pc);box-shadow:0 0 10px var(--pc)}
+.stats{display:flex;gap:13px;margin-top:4px;align-items:flex-end}
+.stats div{display:flex;flex-direction:column;line-height:1.1}
+.stats b{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats small{font-size:10px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.stats .goldbox{margin-left:auto;min-width:96px;white-space:nowrap;text-align:right;background:rgba(232,184,74,.12);border:1px solid rgba(232,184,74,.45);border-radius:9px;padding:3px 10px}
+.stats .goldbox b{font-size:24px;color:var(--gold2)}
+.stats .goldbox small{color:#d9b25a;text-transform:none;letter-spacing:0;font-size:10.5px}
+.mid{padding:7px 12px;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:360px}
+#clock{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+#clock small{font-size:11px;color:var(--dim);font-weight:500;margin-left:6px}
+.btns{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.musctl{display:flex;align-items:center;gap:4px;padding:0 5px;font-size:10px;font-weight:700;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.musctl input[type=range]{width:70px;accent-color:var(--gold);height:16px;cursor:pointer}
+.btns button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:3px 6px;font-size:12px;font-weight:700;min-width:26px;white-space:nowrap}
+.btns button:hover{background:rgba(232,184,74,.25)}
+.btns button.on{background:var(--gold);color:#111;border-color:var(--gold)}
+.btns button.dip{background:rgba(162,75,255,.25);border-color:var(--pur)}
+#domBar{width:100%;font-size:10.5px;color:var(--dim);display:flex;align-items:center;gap:6px;white-space:nowrap}
+#domBar .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+#domBar .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pur),var(--gold2));width:0}
+
+/* standings */
+#facts{position:fixed;top:10px;right:12px;z-index:5;padding:7px 9px;pointer-events:none;font-size:11.5px;min-width:300px}
+#facts .fh,#facts .fr{display:grid;grid-template-columns:11px 1fr 34px 46px 46px 50px;gap:5px;align-items:center;padding:1.5px 3px;border-radius:5px}
+#facts .fh{color:var(--dim);font-size:9px;letter-spacing:.09em;text-transform:uppercase;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:2px;padding-bottom:3px}
+#facts .fr{cursor:pointer} #facts .fr:hover{background:rgba(255,255,255,.07)}
+#facts .fr span:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+#facts .fr i{width:10px;height:10px;border-radius:3px;display:block}
+#facts .fr.dead{opacity:.35;text-decoration:line-through}
+#facts .fr.me{font-weight:800}
+#facts .g{color:var(--gold2)}
+.rel{font-size:9.5px;font-weight:800;border-radius:4px;padding:1px 4px;text-align:center!important;letter-spacing:.04em}
+.rel.war{background:rgba(255,70,60,.3);color:#ffb0a8;border:1px solid rgba(255,90,77,.6)}
+.rel.peace{background:rgba(95,211,138,.15);color:#a9f0c3;border:1px solid rgba(95,211,138,.4)}
+.rel.truce{background:rgba(232,184,74,.15);color:#ffe2a0;border:1px solid rgba(232,184,74,.4)}
+.rel.you{background:rgba(162,75,255,.25);color:#e2c8ff;border:1px solid var(--pur)}
+
+/* diplomacy */
+#diplo{position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:8;width:min(720px,calc(100vw - 20px));max-height:calc(100vh - 300px);overflow:auto;padding:12px 14px;pointer-events:auto}
+#diplo h3{margin:0 0 2px;font-size:18px;color:var(--gold2)} #diplo .sub2{font-size:12px;color:var(--dim);margin-bottom:8px}
+#diplo .x{position:absolute;right:10px;top:8px;background:none;border:0;font-size:20px;color:var(--dim)}
+.drow{display:grid;grid-template-columns:12px 1.3fr 1.2fr 70px 92px 210px;gap:8px;align-items:center;padding:5px 2px;border-top:1px solid rgba(255,255,255,.07);font-size:12.5px}
+.drow i{width:12px;height:12px;border-radius:3px;display:block}
+.drow small{color:var(--dim);display:block;font-size:10.5px}
+.drow .str{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden} .drow .str b{display:block;height:100%}
+.drow button{border-radius:7px;padding:4px 8px;font-size:12px;font-weight:800;margin-left:4px;border:1px solid}
+.bwar{background:rgba(255,70,60,.18);border-color:rgba(255,90,77,.7)!important} .bwar:hover{background:rgba(255,70,60,.38)}
+.bpeace{background:rgba(95,211,138,.14);border-color:rgba(95,211,138,.6)!important} .bpeace:hover{background:rgba(95,211,138,.32)}
+.drow button:disabled{opacity:.35;cursor:not-allowed}
+/* peace proposals */
+#props{position:fixed;top:100px;left:50%;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.prop{padding:10px 14px;display:flex;align-items:center;gap:12px;font-size:14px;border-color:rgba(95,211,138,.6);animation:tin .3s}
+.prop button{border-radius:8px;padding:5px 12px;font-weight:800;border:1px solid}
+#banner{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);z-index:12;text-align:center;pointer-events:none;transition:opacity .8s}
+#banner h2{margin:0;font-size:clamp(30px,5vw,54px);color:#ff6b5e;text-shadow:0 0 30px rgba(255,60,40,.7),0 3px 0 #000;letter-spacing:.03em}
+#banner div{font-size:18px;color:#ffe2d8;text-shadow:0 2px 6px #000;margin-top:6px}
+
+/* tile panel */
+#send{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);padding:8px 12px;z-index:5;width:min(700px,calc(100vw - 20px));pointer-events:none;background:rgba(16,10,30,.7)}
+#selInfo{font-weight:700;font-size:14px;margin-bottom:6px;display:flex;justify-content:space-between;gap:10px}
+#selInfo span:last-child{color:var(--dim);font-weight:500;font-size:12px;text-align:right}
+.acts{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:6px}
+.acts button{background:rgba(232,184,74,.1);border:1px solid rgba(232,184,74,.45);border-radius:8px;padding:4px 3px;font-weight:800;font-size:12px;line-height:1.15;text-align:center;white-space:nowrap}
+.acts button small{display:block;font-weight:600;font-size:10.5px;color:#e8cf8d}
+.acts button:hover:not(:disabled){background:rgba(232,184,74,.28)}
+.acts button.raze{background:rgba(255,90,77,.1);border-color:rgba(255,90,77,.5)} .acts button.raze small{color:#ffb3aa}
+.acts button.sea{background:rgba(80,160,255,.1);border-color:rgba(110,180,255,.5)} .acts button.sea small{color:#bfe0ff}
+.acts button.armed{background:#c62d22;border-color:#ff8a80;animation:pulse .5s infinite alternate}
+.acts button.aiming{background:#2a6ad1;border-color:#9fd8ff;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{filter:brightness(1.35)}}
+.acts button:disabled{opacity:.38;cursor:not-allowed}
+.pcts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pcts button{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:9px;padding:4px;font-weight:800;font-size:13px;line-height:1.15}
+.pcts button small{display:block;font-weight:500;font-size:10.5px;color:var(--dim)}
+.pcts button.on{background:rgba(255,255,255,.18);border-color:var(--pc)}
+#send input[type=range]{width:100%;margin:6px 0 2px;accent-color:var(--gold)}
+.speedline{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+.speedline .bar{flex:0 0 110px;height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+.speedline .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff7a45,#e8b84a,#6be08b);width:50%}
+.speedline b{color:var(--txt)} #etaLine{margin-left:auto;color:var(--gold2);font-weight:700}
+#send.off .pcts,#send.off input,#send.off .speedline,#send.off .acts{display:none}
+#send.armyMode .pcts,#send.armyMode input,#send.armyMode .acts{display:none}
+#send.noTroops .pcts,#send.noTroops input,#send.noTroops .speedline{display:none}
+
+/* misc */
+#tip{position:fixed;z-index:6;pointer-events:none;padding:7px 10px;font-size:12px;line-height:1.38;max-width:270px;transform:translate(14px,14px)}
+#tip b{font-size:13px}
+#toasts{position:fixed;left:12px;top:96px;display:flex;flex-direction:column;gap:6px;z-index:5;pointer-events:none;width:310px}
+.toast{padding:7px 11px;font-size:13px;border-left:4px solid var(--gold);animation:tin .25s ease-out;transition:opacity .5s}
+.toast.blue{border-color:var(--pur)} .toast.red{border-color:var(--red);background:rgba(70,14,14,.85)} .toast.warn{border-color:#ff9f1c;background:rgba(80,30,10,.85)}
+@keyframes tin{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
+#mini{position:fixed;right:12px;bottom:12px;z-index:5;padding:5px;line-height:0}
+#mini canvas{border-radius:7px;cursor:pointer}
+#legendBtn{position:fixed;left:12px;bottom:12px;z-index:5;padding:6px 11px;font-size:12px;font-weight:700}
+#legend{position:fixed;left:12px;bottom:50px;z-index:5;padding:9px 12px;font-size:11.5px;width:250px;pointer-events:none;line-height:1.3}
+#legend h4{margin:0 0 5px;font-size:12px;color:var(--gold2);letter-spacing:.08em;text-transform:uppercase}
+.lg{display:grid;grid-template-columns:28px 1fr;gap:3px 6px;align-items:center}
+.lg canvas{width:26px;height:26px}
+.lg span small{color:var(--dim)}
+.keys{margin-top:6px;color:var(--dim);font-size:10.5px;line-height:1.55}
+.keys b{color:var(--txt)}
+@media (max-width:1300px){#legend{display:none}}
+@media (max-width:1180px){#facts{top:auto;bottom:250px}}
+
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-start;justify-content:center;
+  background:radial-gradient(ellipse at 50% 20%,rgba(60,20,100,.82),rgba(8,4,16,.95));overflow:auto;padding:16px}
+.card{width:min(1060px,100%);padding:20px 30px;text-align:center;margin:auto}
+h1.title{margin:0;font-size:clamp(40px,7.5vw,68px);line-height:1;font-weight:700;letter-spacing:.04em;
+  background:linear-gradient(180deg,#fff1c2,#e8b84a 55%,#a8761a);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 18px rgba(232,184,74,.35))}
+.sub{color:#d2c2e8;margin:6px 0 10px;font-size:15px;letter-spacing:.08em}
+.intro{font-size:14px;line-height:1.55;color:#e6dcf3;max-width:780px;margin:0 auto 12px;text-align:left;border-left:3px solid var(--pur);padding:4px 0 4px 14px;background:rgba(162,75,255,.07);border-radius:0 8px 8px 0}
+.intro b{color:var(--gold2)}
+.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;text-align:left;margin-bottom:10px}
+.box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.45;color:#ddd3ea}
+.box h4{margin:0 0 5px;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold2)}
+.box b{color:#fff} .box ul{margin:0;padding-left:17px}
+.costs{display:grid;grid-template-columns:26px 1fr auto;gap:2px 8px;align-items:center;font-size:12px}
+.costs canvas{width:24px;height:24px} .costs span:last-child{color:var(--gold2);font-weight:700;text-align:right}
+.facs{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:#cfc3e0;justify-content:center;margin:2px 0 8px}
+.facs span{display:inline-flex;align-items:center;gap:4px} .facs i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.opt{margin:6px 0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.opt label{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:transparent;border:0;padding:7px 15px;font-weight:700;font-size:14px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0} .seg button:hover{background:rgba(232,184,74,.15)} .seg button.on{background:var(--gold);color:#111}
+.hint{font-size:12px;color:var(--dim);min-height:16px;margin:2px 0 4px}
+.big{margin-top:8px;background:linear-gradient(180deg,#ffe08a,#e8b84a);color:#1a1020;border:0;border-radius:12px;padding:12px 40px;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 6px 24px rgba(232,184,74,.35);transition:transform .1s}
+.big:hover{transform:translateY(-2px) scale(1.02)}
+.big.ghost{background:transparent;color:var(--txt);border:1px solid var(--line);box-shadow:none;font-size:15px;padding:11px 24px;margin-left:8px}
+#endTitle{font-size:clamp(40px,8vw,80px);font-weight:700;letter-spacing:.05em;margin:0}
+#endTitle.win{color:var(--gold2);text-shadow:0 0 40px rgba(232,184,74,.6)}
+#endTitle.lose{color:var(--red);text-shadow:0 0 40px rgba(255,90,77,.6)}
+#endSub{font-size:16px;color:#e6dcf3;line-height:1.5;max-width:640px;margin:8px auto}
+#endStats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0 8px}
+#endStats div{background:rgba(255,255,255,.05);border-radius:10px;padding:10px}
+#endStats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+#endStats small{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+#pauseOv{background:rgba(8,4,16,.55);align-items:center}
+#pauseOv h2{font-size:48px;margin:0;letter-spacing:.2em;color:var(--gold)}
+@media (max-width:900px){.cols{grid-template-columns:1fr}.side{min-width:0;padding:6px 10px}.mid{min-width:0}.stats b{font-size:16px}.stats{gap:8px}}
+
+/* realm picker */
+.picks{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:12px;align-items:stretch;margin:8px 0 12px;text-align:left}
+.pick{position:relative;border-radius:14px;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);padding:14px 16px 12px;cursor:pointer;overflow:hidden;transition:transform .12s,border-color .12s,background .12s;display:flex;flex-direction:column;gap:5px}
+.pick:before{content:"";position:absolute;left:0;top:0;right:0;height:5px;background:var(--c)}
+.pick:hover{transform:translateY(-3px);background:rgba(255,255,255,.08)}
+.pick .tier{font-size:11px;font-weight:900;letter-spacing:.18em;display:flex;align-items:center;gap:8px}
+.pick .tier .pips{letter-spacing:2px;font-size:13px}
+.pick.t-EASY .tier{color:#7fe3a4} .pick.t-MEDIUM .tier{color:#ffcf6b} .pick.t-HARD .tier{color:#ff8a7a}
+.pick h3{margin:2px 0 0;font-size:24px;line-height:1.05;font-weight:700} .pick .ruler{font-size:12px;color:var(--dim);margin-bottom:2px}
+.pick .tag{font-size:13px;line-height:1.35;color:#e6dcf3}
+.pick ul{margin:4px 0 0;padding:0;list-style:none;font-size:11.5px;color:#cfc3e0;line-height:1.5} .pick li:before{content:"◆ ";color:var(--c);font-size:9px}
+.pick.sel{border-color:var(--c);background:rgba(255,255,255,.1);box-shadow:0 0 0 1px var(--c),0 0 26px -6px var(--c)}
+.pick.sel:after{content:"SELECTED";position:absolute;right:10px;top:12px;font-size:9.5px;font-weight:900;letter-spacing:.16em;color:#111;background:var(--c);border-radius:4px;padding:2px 6px}
+.pick.flag{padding-top:18px;border-color:rgba(232,184,74,.75);background:linear-gradient(160deg,rgba(162,75,255,.34),rgba(60,20,100,.55) 60%,rgba(232,184,74,.14));transform:scale(1.03);animation:glow 2.6s ease-in-out infinite}
+.pick.flag:hover{transform:scale(1.05) translateY(-2px)}
+.pick.flag h3{font-size:34px;background:linear-gradient(180deg,#fff,#f2dcff 50%,#d8a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pick.flag .tag{font-size:15px;color:#fff}
+.pick.flag ul{font-size:12.5px}
+.pick .ribbon{position:absolute;left:0;top:5px;right:0;text-align:center;font-size:10.5px;font-weight:900;letter-spacing:.2em;color:#2a1700;background:linear-gradient(90deg,#c88f22,#ffe08a,#c88f22);padding:2px 0}
+.pick.flag .tier{margin-top:12px}
+.pick.flag.sel:after{top:36px}
+@keyframes glow{50%{box-shadow:0 0 34px -2px rgba(232,184,74,.55),0 0 0 1px rgba(232,184,74,.6)}}
+@media (max-width:980px){.picks{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="side panel">
+    <div class="lbl"><i></i><span id="hudName">YOU</span></div>
+    <div class="stats">
+      <div><b id="bTroops">0</b><small>Troops</small></div>
+      <div><b id="bTowns">0</b><small>Towns</small></div>
+      <div><b id="bLand">0%</b><small>Land</small></div>
+      <div><b id="bWars">0</b><small>Wars</small></div>
+      <div class="goldbox"><b><span id="bGold">0</span> g</b><small id="bGoldRate">+0/s</small></div>
+    </div>
+  </div>
+  <div class="mid panel">
+    <div id="clock">0:00</div>
+    <div class="btns">
+      <button id="pauseBtn" title="Pause (Space)">Pause</button>
+      <button class="spd on" data-s="1" title="Normal speed">1×</button>
+      <button class="spd" data-s="2" title="Double speed">2×</button>
+      <button class="spd" data-s="4" title="4× speed">4×</button>
+      <button class="spd" data-s="8" title="8× speed">8×</button>
+      <button id="zoomIn" title="Zoom in (+ or wheel)">＋</button>
+      <button id="zoomOut" title="Zoom out (− or wheel)">－</button>
+      <button id="homeBtn" title="Jump to Constantinople (H)">Home</button>
+      <button id="fitBtn" title="Whole map (Z)">Map</button>
+      <button id="dipBtn" class="dip" title="Diplomacy: war &amp; peace (D)">Diplomacy</button>
+      <button id="muteBtn" title="Sound on/off (music and effects)">Sound</button>
+      <label class="musctl" title="Music volume"><span>Music</span><input id="musVol" type="range" min="0" max="100" value="30" step="1"></label>
+    </div>
+    <div id="domBar"><span id="domTxt">Dominance</span><div class="bar"><i id="domFill"></i></div></div>
+  </div>
+</div>
+
+<div id="facts" class="panel hidden"></div>
+<div id="toasts"></div>
+<div id="props"></div>
+<div id="banner" class="hidden"><h2 id="banTitle" class="serif"></h2><div id="banSub"></div></div>
+<div id="tip" class="panel hidden"></div>
+
+<div id="diplo" class="panel hidden">
+  <button class="x" id="dipClose" title="Close (D / Esc)">×</button>
+  <h3 class="serif">Diplomacy</h3>
+  <div class="sub2">Everyone begins at peace. At peace, armies cannot enter each other's land. After peace is made, a 120s truce forbids a new war.</div>
+  <div id="dipRows"></div>
+</div>
+
+<button id="legendBtn" class="panel hidden">Legend</button>
+<div id="legend" class="panel hidden">
+  <h4>Legend</h4>
+  <div class="lg" id="lgRows"></div>
+  <div class="keys"><b>Drag</b>/<b>arrows</b> pan · <b>wheel</b>/<b>+ −</b> zoom · <b>H</b> home · <b>Z</b> map<br>
+  <b>Click</b> your tile, then a target · <b>1-4</b> 25-100%<br>
+  <b>B</b> town <b>F</b> fort <b>C</b> factory <b>R</b> station <b>P</b> port<br>
+  <b>M</b> trade ship <b>W</b> warship <b>T</b> ship troops <b>X</b> demolish<br>
+  <b>D</b> diplomacy · <b>Space</b> pause · <b>Esc</b> deselect</div>
+</div>
+
+<div id="send" class="panel off hidden">
+  <div id="selInfo"><span>Select one of your tiles</span><span></span></div>
+  <div class="acts">
+    <button id="b_town" data-k="town">Town <kbd>B</kbd><small>–</small></button>
+    <button id="b_fort" data-k="fort">Fort <kbd>F</kbd><small>–</small></button>
+    <button id="b_factory" data-k="factory">Factory <kbd>C</kbd><small>–</small></button>
+    <button id="b_station" data-k="station">Station <kbd>R</kbd><small>–</small></button>
+    <button id="b_port" data-k="port">Port <kbd>P</kbd><small>–</small></button>
+    <button id="b_trade" data-k="trade" class="sea">Trade ship <kbd>M</kbd><small>–</small></button>
+    <button id="b_war" data-k="war" class="sea">Warship <kbd>W</kbd><small>–</small></button>
+    <button id="b_ship" class="sea">Ship troops <kbd>T</kbd><small>–</small></button>
+    <button id="b_rail" class="sea">Train <kbd>G</kbd><small>–</small></button>
+    <button id="b_raze" class="raze">Demolish <kbd>X</kbd><small>–</small></button>
+  </div>
+  <div class="pcts">
+    <button data-p="25">25%<small></small></button>
+    <button data-p="50" class="on">50%<small></small></button>
+    <button data-p="75">75%<small></small></button>
+    <button data-p="100">100%<small></small></button>
+  </div>
+  <input type="range" id="pct" min="1" max="100" value="50">
+  <div class="speedline"><span>March</span><div class="bar"><i id="spdFill"></i></div><b id="spdTxt">–</b><span id="etaLine"></span></div>
+</div>
+
+<div id="mini" class="panel hidden"><canvas id="miniC" width="250" height="219"></canvas></div>
+
+<!-- START -->
+<div id="startOv" class="overlay">
+  <div class="card panel">
+    <h1 class="title serif">Byzantine Falls</h1>
+    <div class="sub serif">ANNO DOMINI 1071 · CHOOSE YOUR REALM</div>
+    <div class="picks" id="picks"></div>
+    <div class="intro serif" id="introBox"></div>
+    <div class="cols">
+      <div class="box">
+        <h4>Objectives</h4>
+        <ul id="goalList"></ul>
+        <h4 style="margin-top:8px">How to play</h4>
+        <ul>
+          <li><b>Click</b> one of your tiles, then <b>click a target</b> (or right-click) to march. <b>Bigger armies march slower.</b></li>
+          <li>Towns grow troops up to a cap; your capital has none. Towns, the capital and factories earn <b>gold</b>.</li>
+          <li><b>Diplomacy (D):</b> declare war or propose peace. At peace, armies cannot cross borders. Rivals may offer peace.</li>
+          <li>Rivers slow armies; cross straits at the dashed <b>fords</b> (e.g. the Bosporus).</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h4>Spend your gold (on your own tiles)</h4>
+        <div class="costs" id="costRows"></div>
+      </div>
+    </div>
+    <div class="facs" id="facList"></div>
+    <button class="big serif" id="startBtn">TAKE THE THRONE</button>
+  </div>
+</div>
+
+<div id="endOv" class="overlay hidden" style="align-items:center">
+  <div class="card panel">
+    <h2 id="endTitle" class="serif">VICTORY</h2>
+    <div id="endSub" class="serif"></div>
+    <div id="endStats"></div>
+    <button class="big" id="againBtn">PLAY AGAIN</button><button class="big ghost" id="menuBtn">Main menu</button>
+  </div>
+</div>
+
+<div id="pauseOv" class="overlay hidden"><div style="text-align:center"><h2 class="serif">PAUSED</h2><button class="big" id="resumeBtn">RESUME</button><button class="big ghost" id="pauseMenuBtn">Main menu</button></div></div>
+
+<script>
+'use strict';
+(() => {
+const SQ3 = Math.sqrt(3), S = 40;
+const DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function makeNoise(rng){
+  const N = 64, g = new Float32Array(N*N); for (let i=0;i<g.length;i++) g[i]=rng();
+  const sm = t => t*t*(3-2*t), f = (a,b) => g[((b&63)<<6)+(a&63)];
+  const n = (x,y) => { const xi=Math.floor(x), yi=Math.floor(y), u=sm(x-xi), v=sm(y-yi);
+    return (f(xi,yi)*(1-u)+f(xi+1,yi)*u)*(1-v)+(f(xi,yi+1)*(1-u)+f(xi+1,yi+1)*u)*v; };
+  return (x,y) => n(x,y)*.6 + n(x*2.1+7,y*2.1+3)*.3 + n(x*4.3,y*4.3+9)*.1;
+}
+const cubeDist = (a,b) => { const dq=a.q-b.q, dr=a.r-b.r; return (Math.abs(dq)+Math.abs(dr)+Math.abs(dq+dr))/2; };
+const fmtTime = s => { s=Math.floor(s); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+/* ============================== embedded geography (lon, lat) ============================== */
+const LON0 = -11, LON1 = 61, LAT0 = 15, LAT1 = 62;
+// Seas are carved out of land; islands are added back on top.
+const SEAS = {
+ atlantic: [-5.6,36.0,-6.3,36.5,-6.95,37.2,-7.9,37.0,-8.95,37.0,-8.9,37.95,-9.4,38.7,-9.4,39.4,-8.7,41.15,-8.8,42.2,-9.3,42.9,-8.4,43.35,-7.85,43.75,
+  -5.7,43.55,-3.8,43.45,-2.9,43.35,-2.0,43.3,-1.55,43.5,-1.25,44.65,-1.1,45.6,-1.15,46.15,-1.8,46.5,-2.2,47.25,-3.1,47.5,-4.75,48.35,-4.0,48.7,
+  -2.0,48.65,-1.6,49.65,-0.3,49.3,0.1,49.5,1.1,49.95,1.6,50.7,1.85,50.95,2.4,51.05,2.9,51.2,3.6,51.4,4.1,51.95,4.5,52.5,4.75,52.95,5.5,53.4,6.9,53.45,
+  8.1,53.6,8.7,53.9,8.6,54.9,8.1,55.55,8.2,56.5,8.6,57.1,10.6,57.75,11.9,57.7,11.2,58.4,10.6,59.4,10.0,59.0,8.0,58.1,7.05,58.0,5.7,58.95,5.3,60.4,
+  5.0,61.5,5.2,62.3,-12,62.3,-12,28.6,-10.0,29.6,-9.6,30.4,-9.8,31.5,-9.25,32.3,-8.5,33.25,-7.6,33.6,-6.85,34.0,-6.15,35.2,-5.8,35.8],
+ med: [-5.6,36.05,-4.4,36.7,-2.4,36.8,-2.0,36.7,-1.0,37.6,-0.5,38.3,-0.3,39.5,0.0,40.0,0.9,40.7,1.2,41.1,2.2,41.4,3.3,42.3,3.0,42.7,3.9,43.5,
+  5.4,43.3,6.0,43.1,7.3,43.7,8.9,44.4,9.8,44.1,10.3,43.5,10.5,42.9,11.8,42.1,12.3,41.7,13.6,41.2,14.3,40.8,14.8,40.6,15.6,40.0,16.0,39.3,15.7,38.3,
+  15.65,38.1,16.0,37.9,16.6,38.4,17.1,39.1,16.6,39.7,17.2,40.4,18.0,40.1,18.4,39.8,18.5,40.15,17.95,40.65,16.9,41.1,16.1,41.9,15.9,41.95,14.2,42.5,
+  13.5,43.6,12.6,44.1,12.3,44.4,12.5,44.9,12.3,45.4,13.7,45.6,13.6,45.0,14.2,45.1,14.4,45.3,15.2,44.1,16.4,43.5,18.1,42.65,18.7,42.4,19.45,41.3,
+  19.4,40.4,20.0,39.7,20.7,39.0,21.1,38.3,21.6,37.6,21.7,36.8,22.5,36.4,23.0,36.5,23.2,36.45,22.8,37.5,23.6,37.9,24.0,37.65,24.0,38.2,23.2,38.9,
+  22.9,39.35,22.6,40.0,22.9,40.6,23.5,40.0,23.9,40.3,24.3,40.2,24.4,40.9,25.9,40.85,26.2,40.4,26.15,40.0,26.2,39.9,26.1,39.4,26.8,39.2,27.1,38.4,
+  26.4,38.3,27.3,37.9,27.4,37.0,28.0,36.8,28.3,36.8,29.1,36.6,29.6,36.2,30.7,36.9,32.0,36.5,32.8,36.0,33.9,36.4,34.6,36.8,35.5,36.6,36.2,36.6,
+  35.9,36.0,35.8,35.6,35.9,34.9,35.8,34.4,35.5,33.9,35.2,33.3,35.0,32.8,34.75,32.05,34.4,31.5,33.8,31.1,32.3,31.3,31.8,31.5,30.4,31.5,29.9,31.2,
+  28.0,31.0,27.2,31.35,25.2,31.6,24.0,32.1,22.6,32.8,21.5,32.9,20.1,32.1,19.6,30.6,18.5,30.3,16.6,31.2,15.2,32.4,13.2,32.9,12.0,32.9,11.0,33.6,
+  10.1,33.9,10.8,34.7,11.1,35.5,10.6,35.8,10.6,36.4,11.1,37.0,10.3,36.9,9.9,37.3,8.8,36.95,7.8,36.9,6.9,37.1,5.1,36.75,3.0,36.8,1.3,36.5,
+  -0.6,35.7,-2.0,35.1,-3.9,35.2,-5.3,35.6,-5.3,35.9],
+ marmara: [26.6,40.35,27.4,40.95,28.6,40.98,29.4,40.95,29.9,40.72,29.0,40.36,27.8,40.33],
+ black: [29.35,41.3,30.2,41.15,31.4,41.3,32.4,41.75,33.3,42.0,35.1,42.05,35.9,41.75,36.3,41.35,37.0,41.15,37.9,41.05,38.4,40.95,39.7,41.0,40.5,41.05,
+  41.6,41.55,41.65,42.2,41.0,43.0,39.7,43.6,39.1,44.1,37.8,44.7,37.3,44.95,36.75,45.15,36.65,45.35,37.4,45.4,38.0,46.0,38.27,46.7,38.9,47.2,38.2,47.1,
+  37.55,47.1,36.8,46.75,35.4,46.4,34.8,46.15,35.2,45.7,36.45,45.4,35.4,45.05,35.0,44.8,34.2,44.45,33.5,44.55,33.4,45.2,32.5,45.35,33.0,45.9,32.2,46.1,
+  31.9,46.55,30.7,46.45,30.2,45.85,29.7,45.2,28.8,44.6,28.65,44.2,27.95,43.2,27.5,42.5,28.0,41.95,28.6,41.45,29.1,41.25],
+ caspian: [47.5,43.0,48.3,42.05,49.4,41.0,49.9,40.4,50.4,40.35,49.4,39.4,48.85,38.75,48.9,38.4,49.5,37.5,50.3,37.2,52.6,36.7,54.0,36.9,53.9,37.4,
+  53.9,38.9,53.0,40.0,52.8,41.0,53.5,41.5,53.0,42.1,52.5,42.8,51.3,43.5,51.0,44.5,50.3,44.6,51.4,45.3,53.0,45.3,53.1,46.7,51.9,47.1,49.0,46.4,47.6,45.6,
+  47.0,44.6],
+ aral: [58.3,46.6,61.0,46.0,61.5,44.5,60.0,43.6,58.5,44.0,58.0,45.5],
+ red: [32.55,29.95,32.9,29.4,33.3,28.6,34.3,27.85,34.65,28.7,34.95,29.55,35.0,29.3,34.9,28.1,35.7,27.35,36.45,26.2,37.3,25.0,38.05,24.1,39.0,22.8,
+  39.15,21.5,40.3,20.1,41.5,18.5,42.6,16.9,42.8,14.5,39.8,14.5,39.5,15.6,38.5,18.0,37.3,19.1,37.2,19.6,36.9,21.0,36.6,22.2,35.5,23.9,34.9,25.1,34.3,26.1,
+  33.95,26.7,33.8,27.2,33.5,27.9,32.6,29.6],
+ gulf: [61.5,25.2,60.6,25.3,57.8,25.6,56.3,27.15,54.9,26.55,53.5,26.9,52.0,27.6,50.8,28.95,50.2,30.0,48.6,30.0,47.95,29.4,48.4,28.4,49.6,27.0,50.1,26.4,
+  50.6,25.6,50.8,24.8,51.25,26.15,51.6,25.3,51.6,24.4,52.5,24.2,54.4,24.5,55.3,25.3,56.0,25.8,56.35,26.35,56.4,25.6,56.35,25.1,56.75,24.35,58.6,23.6,
+  59.8,22.4,58.8,20.4,57.8,19.0,56.6,18.0,54.0,17.0,52.2,15.6,50.2,14.5,61.5,14.5],
+ baltic: [11.9,57.7,10.6,57.75,10.5,57.4,10.3,56.5,9.8,55.6,10.0,54.8,10.15,54.4,10.9,53.95,11.5,54.0,12.1,54.2,13.5,54.6,14.0,54.0,14.4,53.9,15.6,54.2,
+  17.0,54.6,17.6,54.8,18.6,54.4,19.6,54.4,20.0,54.95,21.1,55.7,21.0,56.5,21.5,57.4,22.6,57.75,23.3,57.1,24.1,57.0,24.5,58.4,23.5,58.9,24.75,59.45,
+  28.0,59.45,30.3,59.95,28.7,60.7,25.0,60.15,23.0,59.8,22.2,60.45,21.5,61.5,21.4,62.3,17.4,62.3,17.2,60.7,18.7,60.2,18.9,59.3,17.0,58.75,16.4,56.65,
+  15.6,56.15,14.3,55.5,13.8,55.4,13.0,55.6,12.7,56.05,12.8,56.7],
+ van: [42.4,38.6,42.9,39.0,43.6,38.8,43.3,38.35,42.8,38.4],
+ urmia: [45.1,37.3,45.6,38.2,46.0,37.9,45.6,37.1],
+ ladoga: [29.9,60.2,30.6,61.3,31.7,61.7,32.9,61.0,32.3,60.1,31.0,59.95],
+ onega: [34.2,61.0,34.8,62.3,36.4,62.3,35.9,61.3,35.3,61.0]
+};
+const ISLANDS = {
+ britain: [-5.7,50.05,-5.2,49.95,-4.1,50.35,-3.4,50.6,-2.45,50.55,-1.3,50.75,-0.1,50.8,1.35,51.1,0.9,51.5,1.6,52.1,1.75,52.5,1.3,52.95,0.3,52.9,
+  0.2,53.5,-0.1,54.1,-0.6,54.5,-1.4,55.0,-2.0,55.8,-2.6,56.3,-2.1,57.15,-2.0,57.7,-3.0,57.7,-3.1,58.45,-3.4,58.65,-5.0,58.6,-5.5,57.9,-6.3,57.4,
+  -5.7,56.8,-6.0,56.3,-5.6,55.3,-4.9,55.8,-4.6,55.45,-5.0,54.7,-3.6,54.85,-3.4,54.4,-3.0,53.8,-3.05,53.4,-4.0,53.3,-4.6,53.3,-4.7,52.8,-4.1,52.5,
+  -5.3,51.85,-5.0,51.65,-4.0,51.6,-3.2,51.45,-2.7,51.5,-3.5,51.2,-4.2,51.2,-4.5,51.0,-5.0,50.55],
+ ireland: [-9.8,51.45,-8.3,51.8,-7.0,52.15,-6.35,52.25,-6.15,53.35,-6.3,54.0,-5.7,54.6,-6.0,55.2,-7.3,55.4,-8.5,55.1,-8.6,54.6,-10.0,54.2,-10.1,53.4,
+  -9.0,53.25,-9.9,52.55,-10.4,52.15,-10.2,51.6],
+ sicily: [12.4,37.8,13.3,38.2,14.2,38.05,15.3,38.25,15.55,38.2,15.2,37.5,15.1,36.7,14.25,37.0,13.0,37.5],
+ sardinia: [8.2,40.95,9.2,41.25,9.8,40.6,9.6,39.5,9.1,39.2,8.4,38.9,8.4,39.7,8.2,40.6],
+ corsica: [8.6,41.4,9.2,41.4,9.55,42.1,9.45,43.0,8.7,42.6,8.6,42.0],
+ crete: [23.5,35.3,24.5,35.6,25.5,35.35,26.3,35.25,26.2,35.0,24.8,34.95,23.6,35.15],
+ cyprus: [32.3,34.75,32.4,35.15,33.0,35.35,34.1,35.45,34.6,35.7,34.0,35.0,33.0,34.6],
+ mallorca: [2.4,39.6,3.1,39.95,3.45,39.7,3.1,39.3,2.7,39.45],
+ rhodes: [27.7,36.15,28.25,36.5,28.2,35.95,27.8,35.85],
+ lesbos: [25.9,39.15,26.6,39.45,26.5,38.95],
+ chios: [25.9,38.3,26.2,38.65,26.15,38.2],
+ euboea: [23.0,38.9,23.5,38.95,24.6,38.1,24.0,37.95,23.3,38.5],
+ zealand: [10.9,55.7,11.6,56.0,12.6,56.05,12.6,55.6,12.2,55.0,11.2,55.2],
+ funen: [9.8,55.5,10.6,55.5,10.7,55.1,10.0,55.0],
+ gotland: [18.1,57.0,18.9,57.95,18.8,56.9]
+};
+// narrow straits (water lines) and the crossings that keep land routes open
+const STRAITS = [
+ {pts:[29.35,41.32,29.3,40.95], cross:[29.1,41.12,29.6,41.1], name:'Bosporus'},
+ {pts:[26.0,39.95,26.6,40.36], cross:[26.15,40.28,26.5,40.05], name:'Dardanelles'},
+ {pts:[-6.4,35.97,-4.9,35.98], cross:[-5.6,36.2,-5.6,35.75], name:'Gibraltar'},
+ {pts:[15.6,38.4,15.62,37.95], cross:[15.75,38.22,15.45,38.18], name:'Messina'},
+ {pts:[36.55,45.5,36.6,45.05], cross:[36.35,45.28,36.8,45.28], name:'Kerch'},
+ {pts:[21.2,38.35,22.85,38.05], cross:null, name:'Gulf of Corinth'}
+];
+const RIVERS = {
+ Danube:[8.2,48.0,10.0,48.4,12.1,49.0,13.45,48.57,14.3,48.3,16.4,48.2,17.1,48.15,17.6,47.75,18.75,47.8,19.05,47.5,18.9,46.0,19.3,45.3,19.85,45.25,
+  20.5,44.8,22.5,44.6,22.9,44.0,24.0,43.7,25.95,43.85,27.25,44.1,28.0,45.2,28.05,45.45,28.8,45.2,29.6,45.2],
+ Dnieper:[32.0,54.8,30.4,54.5,30.3,53.9,30.5,52.0,30.5,50.45,32.0,49.4,33.4,49.05,35.0,48.45,35.15,47.85,34.4,47.55,32.6,46.65,31.95,46.6],
+ Don:[38.3,53.9,39.2,51.7,40.5,50.0,42.5,49.3,43.5,48.7,41.0,47.5,39.7,47.2,39.2,47.15],
+ Volga:[35.9,56.85,39.9,57.6,44.0,56.3,49.1,55.8,50.1,53.2,48.0,52.0,46.0,51.5,44.5,48.7,46.5,47.5,48.0,46.35,48.6,45.95],
+ Vistula:[19.9,50.05,21.0,52.2,18.6,53.0,18.9,54.35],
+ Oder:[17.9,49.8,17.0,51.1,15.0,52.3,14.55,53.4],
+ Elbe:[14.4,50.1,13.7,51.05,11.6,52.1,10.0,53.55,8.9,53.85],
+ Rhine:[9.5,47.5,7.6,47.55,7.8,48.6,8.25,50.0,7.6,50.35,6.95,50.95,6.75,51.4,5.9,51.85,4.3,51.9],
+ Rhone:[6.15,46.2,4.85,45.75,4.8,43.95,4.6,43.65,4.7,43.4],
+ Loire:[4.0,45.0,3.1,46.9,1.9,47.9,0.7,47.4,-0.55,47.4,-1.55,47.2,-2.15,47.27],
+ Seine:[4.07,48.3,2.35,48.85,1.1,49.45,0.25,49.47],
+ Po:[7.6,45.05,9.15,45.2,9.7,45.05,10.0,45.13,11.6,44.85,12.4,44.95],
+ Tiber:[12.3,43.3,12.48,41.9,12.3,41.75],
+ Ebro:[-4.0,43.0,-2.45,42.45,-0.9,41.65,0.5,40.8,0.85,40.72],
+ Tagus:[-1.8,40.4,-4.0,39.85,-6.5,39.6,-8.7,39.25,-9.1,38.75],
+ Guadalquivir:[-3.0,38.0,-4.8,37.9,-6.0,37.4,-6.35,36.85],
+ Nile:[32.5,15.0,33.6,17.6,34.0,17.7,33.3,19.5,31.0,18.6,30.5,19.2,30.4,20.5,31.35,21.8,31.6,22.35,32.9,24.1,32.65,25.7,32.75,26.15,31.2,27.2,
+  30.75,28.1,31.1,29.07,31.25,30.05,30.4,31.42],
+ Euphrates:[41.3,39.9,39.5,39.7,38.8,38.8,38.3,37.8,38.0,37.05,38.0,36.8,39.0,35.95,40.15,35.33,40.9,34.45,41.95,34.47,42.8,33.65,43.8,33.35,44.3,32.5,
+  45.3,31.8,46.25,31.05,47.4,31.0,47.8,30.5,48.5,30.05],
+ Tigris:[39.8,38.5,40.2,37.9,41.5,37.5,42.2,37.3,43.15,36.35,43.7,34.6,43.9,34.2,44.4,33.3,45.8,32.5,47.15,31.85,47.4,31.0],
+ Kura:[43.5,41.7,44.8,41.7,47.0,40.7,49.0,39.5],
+ Halys:[37.0,39.7,35.3,39.3,34.0,39.0,33.5,40.0,34.6,41.0,35.9,41.7],
+ Sakarya:[31.5,39.4,30.4,40.5,30.6,41.1],
+ Jordan:[35.6,33.2,35.55,32.0,35.5,31.6]
+};
+// mountain ridges: [width in degrees, ...points]
+const RIDGES = {
+ Alps:[0.55,5.8,44.2,6.8,45.0,7.0,45.9,8.0,46.3,9.5,46.4,11.0,46.8,12.5,47.0,14.0,47.3,15.5,47.5],
+ Pyrenees:[0.35,-1.7,43.1,0.0,42.75,1.5,42.55,2.9,42.4],
+ Carpathians:[0.4,17.8,48.9,20.0,49.2,22.5,49.0,24.5,48.0,25.5,47.0,26.0,46.0,25.5,45.5,24.0,45.5,22.5,45.3,22.0,44.7],
+ Balkan:[0.3,22.5,43.3,24.0,42.8,25.5,42.8,27.0,42.7],
+ Dinaric:[0.4,14.8,45.5,16.5,44.0,18.5,43.0,19.8,42.3],
+ Pindus:[0.3,20.5,40.5,21.3,39.2,21.9,38.6],
+ Apennines:[0.3,9.0,44.5,11.0,44.0,12.8,43.0,13.8,42.0,15.0,41.0,16.0,40.0],
+ Caucasus:[0.5,38.5,44.3,40.0,43.6,42.0,43.1,44.0,42.7,46.0,42.0,48.5,41.0],
+ Taurus:[0.45,29.5,37.0,31.0,37.2,32.5,37.0,34.0,37.2,35.5,37.7,37.0,38.0,38.5,38.2,40.0,38.5,41.5,38.6],
+ Pontic:[0.35,33.5,41.2,36.5,40.6,39.0,40.6,41.5,40.8],
+ Zagros:[0.6,45.5,36.5,46.5,35.0,47.5,33.8,49.0,32.5,51.0,30.5,53.0,28.8,55.5,27.8],
+ Elburz:[0.35,49.0,37.0,51.0,36.3,53.0,36.3,55.0,37.0],
+ Atlas:[0.5,-9.5,30.8,-7.0,31.3,-5.0,32.5,-2.0,33.5,1.0,34.5,4.0,35.2,7.0,35.3,9.0,35.5],
+ Scandes:[0.8,7.0,59.5,8.5,60.5,10.0,61.5,11.5,62.2],
+ Urals:[0.4,59.0,51.0,59.5,55.0,59.5,62.2],
+ Lebanon:[0.2,35.9,34.6,36.0,33.3]
+};
+
+/* ============================== factions & cities ============================== */
+const FACTIONS_ORIG = [null,
+ {id:1, name:'Byzantium',   full:'Byzantine Empire',      col:'#a24bff', cap:'Constantinople', ruler:'Romanos IV Diogenes'},
+ {id:2, name:'Seljuks',     full:'Seljuk Sultanate',      col:'#ff3b30', cap:'Isfahan',        ruler:'Alp Arslan'},
+ {id:3, name:'Fatimids',    full:'Fatimid Caliphate',     col:'#34c759', cap:'Cairo',          ruler:'al-Mustansir'},
+ {id:4, name:'Normans',     full:'Normans of Apulia',     col:'#3d7bff', cap:'Melfi',          ruler:'Robert Guiscard'},
+ {id:5, name:'HRE',         full:'Holy Roman Empire',     col:'#ffd60a', cap:'Aachen',         ruler:'Henry IV'},
+ {id:6, name:'Hungary',     full:'Kingdom of Hungary',    col:'#ff6fae', cap:'Esztergom',      ruler:'Solomon'},
+ {id:7, name:"Kievan Rus'", full:"Kievan Rus'",           col:'#32d4e6', cap:'Kiev',           ruler:'Iziaslav I'},
+ {id:8, name:'Cumans',      full:'Cuman-Kipchaks',        col:'#c4884a', cap:'Sharukan',       ruler:'Khan Sharukan'},
+ {id:9, name:'Georgia',     full:'Kingdom of Georgia',    col:'#ff9f0a', cap:'Kutaisi',        ruler:'Bagrat IV'},
+ {id:10,name:'France',      full:'Kingdom of France',     col:'#eef0fa', cap:'Paris',          ruler:'Philip I'},
+ {id:11,name:'Venice',      full:'Republic of Venice',    col:'#0fb39b', cap:'Venice',         ruler:'Doge Domenico Contarini'},
+ {id:12,name:'Seville',     full:'Taifa of Seville',      col:'#9a6a3a', cap:'Seville',        ruler:"al-Mu'tamid"}
+];
+// [name, lon, lat, type (1 town, 2 city, 3 capital), owner faction id (0 neutral), port?]
+const CITIES = [
+ // Byzantium
+ ['Constantinople',28.98,41.01,3,1,1],['Nicaea',29.72,40.43,2,1],['Nicomedia',29.92,40.77,1,1],['Thessalonica',22.94,40.64,2,1,1],['Adrianople',26.56,41.68,2,1],
+ ['Philippopolis',24.75,42.15,1,1],['Serdica',23.32,42.7,1,1],['Athens',23.73,37.98,1,1,1],['Corinth',22.93,37.94,1,1],['Thebes',23.32,38.32,1,1],
+ ['Dyrrhachium',19.45,41.32,2,1,1],['Ochrid',20.8,41.12,1,1],['Smyrna',27.14,38.42,2,1,1],['Ephesus',27.34,37.94,1,1],['Attaleia',30.71,36.9,1,1,1],
+ ['Iconium',32.49,37.87,2,1],['Ancyra',32.86,39.93,2,1],['Amorium',31.3,39.02,1,1],['Dorylaeum',30.52,39.78,1,1],['Caesarea',35.49,38.73,2,1],
+ ['Sebasteia',37.02,39.75,1,1],['Trebizond',39.72,41.0,2,1,1],['Sinope',35.15,42.03,1,1],['Amaseia',35.83,40.65,1,1],['Melitene',38.32,38.35,1,1],
+ ['Theodosiopolis',41.27,39.9,1,1],['Manzikert',42.54,39.15,1,1],['Edessa',38.79,37.16,1,1],['Antioch',36.16,36.2,2,1],['Tarsus',34.9,36.92,1,1],
+ ['Seleucia',33.93,36.38,1,1],['Chandax',25.13,35.34,1,1,1],['Nicosia',33.36,35.17,1,1],['Rhodes',28.22,36.43,1,1],['Belgrade',20.46,44.79,1,1],
+ ['Sirmium',19.6,44.97,1,1],['Vidin',22.88,43.99,1,1],['Dristra',27.26,44.12,1,1],['Varna',27.91,43.21,1,1],['Tarnovo',25.63,43.08,1,1],
+ ['Naissus',21.9,43.32,1,1],['Skopje',21.43,42.0,1,1],['Larissa',22.42,39.64,1,1],['Patras',21.73,38.25,1,1],['Monemvasia',23.05,36.69,1,1],
+ ['Cherson',33.49,44.6,1,1,1],['Abydos',26.4,40.15,1,1],['Ragusa',18.09,42.65,1,1],
+ // Seljuks
+ ['Isfahan',51.67,32.65,3,2],['Rey',51.43,35.6,2,2],['Hamadan',48.51,34.8,1,2],['Tabriz',46.29,38.08,2,2],['Ardabil',48.29,38.25,1,2],['Baghdad',44.36,33.31,2,2],
+ ['Mosul',43.13,36.34,1,2],['Ani',43.57,40.51,1,2],['Kars',43.09,40.6,1,2],['Ahlat',42.49,38.75,1,2],['Nishapur',58.8,36.2,2,2],['Tus',59.6,36.3,1,2],
+ ['Qazvin',50.0,36.27,1,2],['Shiraz',52.53,29.59,2,2],['Kerman',57.08,30.28,1,2],['Yazd',54.36,31.9,1,2],['Basra',47.78,30.51,1,2,1],['Kufa',44.4,32.03,1,2],
+ ['Ahvaz',48.67,31.32,1,2],['Kermanshah',47.07,34.31,1,2],['Urmia',45.07,37.55,1,2],['Gorgan',54.43,36.84,1,2],['Damghan',54.34,36.17,1,2],['Kashan',51.44,33.98,1,2],
+ ['Aleppo',37.16,36.2,2,2],['Nakhchivan',45.41,39.21,1,2],
+ // Fatimids
+ ['Cairo',31.24,30.04,3,3],['Alexandria',29.92,31.2,2,3,1],['Damietta',31.81,31.42,1,3,1],['Damascus',36.29,33.51,2,3],['Jerusalem',35.21,31.77,2,3],
+ ['Acre',35.08,32.93,1,3,1],['Tyre',35.2,33.27,1,3,1],['Ascalon',34.57,31.67,1,3],['Beirut',35.5,33.89,1,3],['Ramla',34.87,31.93,1,3],['Aswan',32.9,24.09,1,3],
+ ['Thebes (Luxor)',32.64,25.69,1,3],['Asyut',31.18,27.18,1,3],['Faiyum',30.84,29.31,1,3],['Tinnis',32.2,31.2,1,3],
+ // Normans
+ ['Melfi',15.65,40.99,3,4],['Bari',16.87,41.12,2,4,1],['Capua',14.21,41.11,1,4],['Taranto',17.24,40.47,1,4,1],['Reggio',15.65,38.11,1,4],['Brindisi',17.94,40.63,1,4],
+ ['Otranto',18.49,40.15,1,4],['Messina',15.55,38.19,1,4],['Catania',15.09,37.5,1,4],['Cosenza',16.25,39.3,1,4],
+ // HRE
+ ['Aachen',6.08,50.78,3,5],['Cologne',6.96,50.94,2,5],['Mainz',8.27,50.0,1,5],['Worms',8.36,49.63,1,5],['Frankfurt',8.68,50.11,1,5],['Strasbourg',7.75,48.58,1,5],
+ ['Augsburg',10.9,48.37,1,5],['Regensburg',12.1,49.01,1,5],['Nuremberg',11.08,49.45,1,5],['Magdeburg',11.63,52.13,1,5],['Hamburg',9.99,53.55,1,5,1],['Bremen',8.8,53.08,1,5],
+ ['Goslar',10.43,51.91,2,5],['Utrecht',5.12,52.09,1,5],['Prague',14.42,50.09,2,5],['Vienna',16.37,48.21,1,5],['Salzburg',13.05,47.8,1,5],['Verona',10.99,45.44,1,5],
+ ['Milan',9.19,45.46,2,5],['Pavia',9.16,45.19,1,5],['Genoa',8.93,44.41,1,5,1],['Florence',11.26,43.77,1,5],['Pisa',10.4,43.72,1,5,1],['Bologna',11.34,44.49,1,5],
+ ['Erfurt',11.03,50.98,1,5],['Basel',7.59,47.56,1,5],['Lyon',4.83,45.76,1,5],['Metz',6.18,49.12,1,5],['Trier',6.64,49.75,1,5],['Bamberg',10.89,49.89,1,5],
+ ['Olomouc',17.25,49.59,1,5],
+ // Hungary
+ ['Esztergom',18.74,47.79,3,6],['Szekesfehervar',18.41,47.19,2,6],['Pressburg',17.11,48.15,1,6],['Pecs',18.23,46.07,1,6],['Csanad',20.15,46.25,1,6],
+ ['Nitra',18.08,48.31,1,6],['Eger',20.38,47.9,1,6],['Kolozsvar',23.6,46.77,1,6],['Varad',21.92,47.07,1,6],['Obuda',19.04,47.5,1,6],
+ // Kievan Rus'
+ ['Kiev',30.52,50.45,3,7],['Chernigov',31.29,51.49,2,7],['Pereyaslavl',31.45,50.07,1,7],['Novgorod',31.27,58.52,2,7],['Smolensk',32.04,54.78,1,7],
+ ['Polotsk',28.79,55.49,1,7],['Rostov',39.41,57.19,1,7],['Vladimir',40.41,56.13,1,7],['Murom',42.04,55.58,1,7],['Ryazan',39.74,54.63,1,7],
+ ['Halych',24.72,49.12,1,7],['Volodymyr',24.32,50.85,1,7],['Turov',27.73,52.07,1,7],['Tmutarakan',36.7,45.2,1,7,1],['Pskov',28.33,57.82,1,7],
+ ['Ladoga',32.3,60.0,1,7],['Minsk',27.56,53.9,1,7],['Kursk',36.19,51.73,1,7],
+ // Cumans
+ ['Sharukan',36.4,49.95,3,8],['Sugrov',38.0,49.3,1,8],['Balin',35.6,48.9,1,8],['Sarkel',42.1,47.6,1,8],['Saqsin',47.5,46.6,1,8],['Oleshye',32.7,46.7,1,8],
+ ['Lukomorye',35.2,47.2,1,8],
+ // Georgia
+ ['Kutaisi',42.7,42.27,3,9],['Artanuji',42.17,41.3,1,9],['Anacopia',41.0,43.05,1,9,1],['Akhaltsikhe',42.98,41.64,1,9],['Gori',44.11,41.98,1,9],
+ // France
+ ['Paris',2.35,48.86,3,10],['Orleans',1.9,47.9,2,10],['Reims',4.03,49.26,1,10],['Bourges',2.4,47.08,1,10],['Tours',0.69,47.39,1,10],['Troyes',4.07,48.3,1,10],
+ ['Poitiers',0.34,46.58,1,10],['Dijon',5.04,47.32,1,10],['Sens',3.28,48.2,1,10],['Laon',3.62,49.56,1,10],
+ // Venice
+ ['Venice',12.33,45.44,3,11,1],['Padua',11.88,45.41,1,11],['Treviso',12.24,45.67,1,11],['Zara',15.23,44.12,1,11,1],
+ // Seville
+ ['Seville',-5.98,37.39,3,12],['Cordoba',-4.78,37.89,2,12],['Huelva',-6.95,37.26,1,12,1],['Silves',-8.44,37.19,1,12],['Jaen',-3.79,37.77,1,12],['Carmona',-5.64,37.47,1,12],
+ // Neutral
+ ['Rome',12.48,41.9,2,0],['Ancona',13.52,43.62,1,0],['Perugia',12.39,43.11,1,0],['Spoleto',12.74,42.74,1,0],['Ravenna',12.2,44.42,1,0],['Naples',14.27,40.85,2,0,1],
+ ['Salerno',14.77,40.68,1,0],['Amalfi',14.6,40.63,1,0,1],['Benevento',14.78,41.13,1,0],['Palermo',13.36,38.12,2,0,1],['Syracuse',15.29,37.08,1,0],['Cagliari',9.11,39.22,1,0],
+ ['Lisbon',-9.14,38.72,2,0,1],['Porto',-8.6,41.15,1,0],['Coimbra',-8.43,40.2,1,0],['Santiago',-8.54,42.88,1,0],['Leon',-5.57,42.6,2,0],['Oviedo',-5.85,43.36,1,0],
+ ['Burgos',-3.7,42.34,1,0],['Pamplona',-1.64,42.81,1,0],['Zaragoza',-0.88,41.65,2,0],['Barcelona',2.17,41.39,2,0,1],['Tarragona',1.25,41.12,1,0],
+ ['Valencia',-0.38,39.47,2,0],['Toledo',-4.02,39.86,2,0],['Badajoz',-6.97,38.88,1,0],['Granada',-3.6,37.18,1,0],['Malaga',-4.42,36.72,1,0],
+ ['Almeria',-2.46,36.84,1,0,1],['Murcia',-1.13,37.99,1,0],['Salamanca',-5.66,40.97,1,0],['Palma',2.65,39.57,1,0],
+ ['Rouen',1.1,49.44,1,0],['Caen',-0.37,49.18,1,0],['Bordeaux',-0.58,44.84,2,0],['Toulouse',1.44,43.6,2,0],['Narbonne',3.0,43.18,1,0],['Marseille',5.37,43.3,1,0,1],
+ ['Nantes',-1.55,47.22,1,0],['Rennes',-1.68,48.11,1,0],['Limoges',1.26,45.83,1,0],['Clermont',3.08,45.78,1,0],['Arles',4.63,43.68,1,0],['Bruges',3.22,51.21,1,0],
+ ['London',-0.13,51.51,2,0,1],['Winchester',-1.31,51.06,2,0],['York',-1.08,53.96,2,0],['Canterbury',1.08,51.28,1,0],['Exeter',-3.53,50.72,1,0],['Norwich',1.3,52.63,1,0],
+ ['Chester',-2.89,53.19,1,0],['Lincoln',-0.54,53.23,1,0],['Durham',-1.57,54.78,1,0],['Edinburgh',-3.19,55.95,1,0],['Perth',-3.43,56.4,1,0],
+ ['Dublin',-6.26,53.35,1,0,1],['Waterford',-7.11,52.26,1,0],['Limerick',-8.63,52.66,1,0],
+ ['Krakow',19.94,50.06,2,0],['Gniezno',17.6,52.53,1,0],['Poznan',16.93,52.41,1,0],['Wroclaw',17.04,51.11,1,0],['Plock',19.7,52.55,1,0],['Gdansk',18.65,54.35,1,0],
+ ['Zagreb',15.98,45.81,1,0],['Split',16.44,43.51,1,0],['Ras',20.5,43.1,1,0],['Shkodra',19.51,42.07,1,0],
+ ['Roskilde',12.08,55.64,1,0,1],['Lund',13.19,55.7,1,0],['Ribe',8.76,55.33,1,0],['Uppsala',17.64,59.86,1,0],['Bergen',5.32,60.39,1,0],['Oslo',10.75,59.91,1,0],
+ ['Skara',13.44,58.39,1,0],['Visby',18.3,57.64,1,0],['Hedeby',9.57,54.49,1,0,1],['Aarhus',10.2,56.15,1,0],['Bolghar',49.06,54.98,2,0],['Urgench',60.0,42.3,1,0],
+ ['Tripoli',13.18,32.89,1,0,1],['Kairouan',10.1,35.68,2,0],['Mahdia',11.06,35.5,1,0,1],['Tunis',10.18,36.81,1,0,1],['Bougie',5.08,36.75,1,0],['Algiers',3.06,36.75,1,0],
+ ['Tlemcen',-1.32,34.88,1,0],['Fez',-5.0,34.03,2,0],['Marrakesh',-8.0,31.63,1,0],['Ceuta',-5.32,35.89,1,0],['Sijilmasa',-4.27,31.28,1,0],['Benghazi',20.07,32.12,1,0],
+ ['Constantine',6.61,36.36,1,0],['Gabes',10.1,33.88,1,0],['Tahert',1.32,35.37,1,0],['Ghadames',9.5,30.13,1,0],['Siwa',25.52,29.2,1,0],['Dongola',30.47,19.17,1,0],
+ ['Mecca',39.83,21.42,2,0],['Medina',39.61,24.47,1,0],['Jeddah',39.17,21.54,1,0],['Hajr',46.7,24.6,1,0],['Hormuz',56.3,27.1,1,0],['Sohar',56.74,24.35,1,0],
+ ['Muscat',58.6,23.6,1,0],["Sana'a",44.2,15.35,1,0],['Bahrain',50.5,26.2,1,0],['Hasa',49.6,25.4,1,0],
+ ['Amida',40.22,37.91,1,0],['Mayyafariqin',41.0,38.13,1,0],['Harran',39.03,36.86,1,0],['Raqqa',39.0,35.95,1,0],['Tripoli (Syria)',35.84,34.43,1,0],
+ ['Tiflis',44.79,41.72,1,0],['Ganja',46.36,40.68,1,0],['Derbent',48.29,42.06,1,0],['Shamakhi',48.64,40.63,1,0],['Baku',49.87,40.41,1,0],['Dvin',44.55,40.0,1,0]
+];
+
+let FACTIONS = FACTIONS_ORIG, PERM = [], BYZ = 1;
+// the chosen realm is always faction id 1 (swap ids with the faction that normally holds slot 1)
+function setFactions(pid){
+  PERM = FACTIONS_ORIG.map((f,i)=>i); PERM[1] = pid; PERM[pid] = 1; BYZ = PERM[1]===pid ? pid : 1;
+  FACTIONS = [null]; for (let n=1;n<FACTIONS_ORIG.length;n++) FACTIONS.push({...FACTIONS_ORIG[PERM[n]], id:n, orig:PERM[n]});
+}
+// ---- playable realms: the faction you pick IS the difficulty
+const PICKS = {
+ 11: {tier:'EASY', name:'Venice', full:'Republic of Venice', ruler:'Doge Domenico Contarini', short:'the Serenissima', col:'#0fb39b', cap:'Venice',
+   tag:'A rich maritime republic. Safer lagoon, trade and port focus.',
+   blurb:'Few acres, but the richest harbours in Christendom. Build ports, trade ships and warships; let gold do the fighting.',
+   stats:['4 towns · 2 ports','Safe lagoon capital','Starts with ships & gold'],
+   intro:'You are <b>Domenico Contarini, Doge of Venice</b>, 1071. Your lagoon is protected by water, your fleets rule the Adriatic, and your counting-houses trade with Constantinople, Alexandria and the Rhine. The Normans of Apulia threaten Dalmatia, the German Emperor watches from Verona, and the Seljuk Turks under Alp Arslan threaten Byzantium — an empire you cannot afford to see fall, nor to see rise. <b>Build ports. Sail trade ships. Buy your wars with gold.</b>',
+   goals:['<b>Victory (trade):</b> earn <b>__TRADE__</b> gold from trade voyages, <i>or</i>','<b>Victory (empire):</b> hold <b>__DOM__%</b> of all cities and towns.','<b>Defeat:</b> if <b>Venice</b> itself is captured, <b>the Serenissima falls</b>.'],
+   welcome:'Viva San Marco! The lagoon is yours. Build a port, send trade ships, and expand by sea and along the Dalmatian coast.',
+   play:'RULE THE LAGOON', lossTitle:'THE SERENISSIMA FALLS', lossText:(by,cap)=>`${by.ruler} of the ${by.name} has entered ${cap}. The Bride of the Sea is lost, and the Republic with her.`,
+   winDom:'The Serenissima holds __N__ of __T__ cities and towns. From the Rialto to the Bosporus, every sea answers to St Mark.',
+   winTrade:'Your merchant fleets have earned __G__ gold. No army in Christendom can match the Republic\'s purse — Venice rules by commerce.',
+   win:{dom:0.22, trade:4500}, ai:'easy', aiTune:{}, aggro:0.3, grace:600, maxWarsOnYou:1, gold:320, capG:40, startShips:{trade:2, war:1}, startForts:3, seljukHost:45, seljukAt:[35,55], bonusTowns:[]},
+ 6: {tier:'MEDIUM', name:'Hungary', full:'Kingdom of Hungary', ruler:'King Solomon', short:'the Hungarian Crown', col:'#ff6fae', cap:'Esztergom',
+   tag:'A land power between the HRE, Byzantium, Rus\' and the Cumans.',
+   blurb:'Open plains and no sea. Hold the Danube, play your neighbours against each other, and take capitals.',
+   stats:['10 towns · landlocked','4 powerful neighbours','Rivers & Carpathians'],
+   intro:'You are <b>Solomon, King of Hungary</b>, 1071. The Magyars hold the Pannonian plain, ringed by the Carpathians. West lies the German Emperor, south the Empire of the Romans, east the Cuman horse-lords and the princes of Rus\'. Everyone is at peace — but every neighbour covets the Danube. <b>Choose your wars, and win them.</b>',
+   goals:['<b>Victory (conquest):</b> take the capitals of <b>__CAPS__ rival realms</b>, <i>or</i>','<b>Victory (empire):</b> hold <b>__DOM__%</b> of all cities and towns.','<b>Defeat:</b> if <b>Esztergom</b> is captured, <b>Hungary falls</b>.'],
+   welcome:'God save the King! The plain is yours. Expand into the neutral Balkans and Poland, and choose your first rival carefully.',
+   play:'CLAIM THE CROWN OF ST STEPHEN', lossTitle:'HUNGARY FALLS', lossText:(by,cap)=>`${by.ruler} of the ${by.name} has taken ${cap}. The Crown of St Stephen is lost and the Magyar kingdom is no more.`,
+   winDom:'The Crown of St Stephen rules __N__ of __T__ cities and towns. Central Europe is Hungarian.',
+   winCaps:'You have broken __C__ rival realms and taken their capitals. No one on the Danube dares to oppose the Crown of St Stephen.',
+   win:{dom:0.25, caps:2}, ai:'normal', aiTune:{income:0.8}, aggro:0.55, grace:600, maxWarsOnYou:1, gold:300, capG:40, startShips:null, startForts:3, seljukHost:45, seljukAt:[35,55], bonusTowns:[]},
+ 1: {tier:'HARD', name:'Byzantine Empire', full:'Byzantine Empire', ruler:'Romanos IV Diogenes', short:'the Empire', col:'#a24bff', cap:'Constantinople',
+   tag:'Historically accurate: the road to Manzikert.',
+   blurb:'1071. The Seljuk Turks under Alp Arslan threaten the eastern frontier. Hold the Queen of Cities.',
+   stats:['50 towns · 12 realms','Seljuk host on the eastern frontier','Normans, Cumans, Georgia…'],
+   intro:'You are <b>Romanos IV Diogenes, Emperor of the Romans</b>. From <b>Constantinople</b> you rule an empire stretching from the Danube to Antioch, from Bari to the Caucasus. In the east, the Seljuk Turks under <b>Sultan Alp Arslan</b> threaten the frontier by Lake Van. Normans press on Italy, Pechenegs and Cumans roam the steppe, and every court from Cairo to Aachen is watching. Hold the Queen of Cities, and the Empire endures.',
+   goals:['<b>Victory:</b> destroy the Seljuk Sultanate — <b>Isfahan</b> must fall (to anyone) while Constantinople stands, <i>or</i>','<b>Victory (empire):</b> hold <b>__DOM__%</b> of all cities and towns.','<b>Defeat:</b> if <b>Constantinople</b> is captured, <b>Byzantium falls</b>.'],
+   welcome:'Ave, Basileus! Constantinople is yours. The Seljuk Turks under Alp Arslan threaten the eastern frontier.',
+   play:'TAKE THE THRONE', lossTitle:'BYZANTIUM FALLS', lossText:(by,cap)=>`${by.ruler} of the ${by.name} has taken Constantinople. The Queen of Cities is lost, and with her the Roman Empire of the East.`,
+   winDom:'The Empire holds __N__ of __T__ cities and towns. The age of Basil II returns — Rome is ascendant once more.',
+   winSeljuk:'Isfahan has fallen__BY__, and the Seljuk Sultanate is no more. Constantinople endures; there will be no Manzikert.',
+   win:{dom:0.33, seljuk:true}, ai:'normal', aiTune:{}, aggro:0.8, grace:240, maxWarsOnYou:2, gold:150, capG:20, startShips:null, startForts:0, seljukHost:90, seljukAt:[35,55], waves:[[200,80],[420,130],[600,160]], facTune:{2:{income:1.3,interval:2.5,plans:3,margin:1.1,range:50,capMax:240}}, bonusTowns:[]}
+};
+/* ============================== map generation ============================== */
+const GW = 180, GH = 183;                                  // 32,940 hexes
+const WORLD_W = GW*S*SQ3, WORLD_H = (GH-1)*1.5*S;
+const lonOf = x => LON0 + x/WORLD_W*(LON1-LON0), latOf = y => LAT1 - y/WORLD_H*(LAT1-LAT0);
+const xOfLon = lon => (lon-LON0)/(LON1-LON0)*WORLD_W, yOfLat = lat => (LAT1-lat)/(LAT1-LAT0)*WORLD_H;
+const COSL = Math.cos(42*Math.PI/180);
+function idxAt(c, r){ return (r<0||r>=GH||c<0||c>=GW) ? -1 : r*GW+c; }
+function axialToIdx(q, r){ return idxAt(q + ((r - (r&1))>>1), r); }
+function pickIdx(wx, wy){
+  const q = (SQ3/3*wx - wy/3)/S, r = (2/3*wy)/S;
+  let x=q, z=r, y=-x-z, rx=Math.round(x), ry=Math.round(y), rz=Math.round(z);
+  const dx=Math.abs(rx-x), dy=Math.abs(ry-y), dz=Math.abs(rz-z);
+  if (dx>dy && dx>dz) rx=-ry-rz; else if (dy>dz) ry=-rx-rz; else rz=-rx-ry;
+  return axialToIdx(rx, rz);
+}
+const tileAtLL = (lon, lat) => pickIdx(xOfLon(lon), yOfLat(lat));
+function polyPrep(a){ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(let i=0;i<a.length;i+=2){ x0=Math.min(x0,a[i]);x1=Math.max(x1,a[i]);y0=Math.min(y0,a[i+1]);y1=Math.max(y1,a[i+1]); } return {a,x0,x1,y0,y1}; }
+function inPoly(P, x, y){
+  if (x<P.x0||x>P.x1||y<P.y0||y>P.y1) return false;
+  const a=P.a, n=a.length; let inside=false;
+  for (let i=0, j=n-2; i<n; j=i, i+=2){ const xi=a[i], yi=a[i+1], xj=a[j], yj=a[j+1];
+    if (((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi)) inside=!inside; }
+  return inside;
+}
+function segDist(px,py, ax,ay, bx,by){ // in "km-ish" degrees (lon scaled by cos)
+  px*=COSL; ax*=COSL; bx*=COSL; const dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy; let t = l2? ((px-ax)*dx+(py-ay)*dy)/l2 : 0; t=Math.max(0,Math.min(1,t));
+  return Math.hypot(px-ax-t*dx, py-ay-t*dy);
+}
+function buildWorld(seed, host){
+  const rng = mulberry32(seed), T = new Array(GW*GH);
+  for (let r=0;r<GH;r++) for (let c=0;c<GW;c++){
+    const i=r*GW+c, q = c - ((r-(r&1))>>1), x = S*SQ3*(q + r/2), y = 1.5*S*r;
+    T[i] = {i, c, row:r, q, r, x, y, lon: lonOf(x), lat: latOf(y), t:0, biome:0, river:false, ford:false, coast:false, body:-1,
+            owner:0, g:0, town:0, name:'', bld:null, built:false, h:rng(), nk:null, since:0, razedAt:0};
+  }
+  for (const t of T) t.nk = DIRS.map(d => axialToIdx(t.q+d[0], t.r+d[1]));
+  // --- land / sea mask
+  const seas = Object.values(SEAS).map(polyPrep), isles = Object.values(ISLANDS).map(polyPrep);
+  for (const t of T){
+    let sea = false; for (const P of seas) if (inPoly(P,t.lon,t.lat)){ sea=true; break; }
+    if (sea) for (const P of isles) if (inPoly(P,t.lon,t.lat)){ sea=false; break; }
+    if (sea) t.t = 1;
+  }
+  const stamp = (pts, fn) => { for (let k=0;k+3<pts.length;k+=2){ const ax=pts[k],ay=pts[k+1],bx=pts[k+2],by=pts[k+3], n=Math.ceil(Math.hypot(bx-ax,by-ay)/0.06)+1;
+    for (let s=0;s<=n;s++){ const id=tileAtLL(ax+(bx-ax)*s/n, ay+(by-ay)*s/n); if (id>=0) fn(T[id]); } } };
+  for (const st of STRAITS){ stamp(st.pts, t => { t.t = 1; }); }
+  for (const st of STRAITS) if (st.cross) stamp(st.cross, t => { if (t.t===1){ t.t=0; t.ford=true; t.strait=st.name; } });
+  // --- mountains (ridges with noisy gaps = passes)
+  const mN = makeNoise(rng);
+  for (const t of T){ if (t.t!==0 || t.ford) continue;
+    for (const k in RIDGES){ const R=RIDGES[k], w=R[0]; let d=1e9;
+      if (t.lon < -12 || t.lon > 64) continue;
+      for (let j=1;j+3<R.length;j+=2) d=Math.min(d, segDist(t.lon,t.lat,R[j],R[j+1],R[j+2],R[j+3]));
+      if (d < w*COSL*1.1 && mN(t.lon*0.9, t.lat*0.9) > 0.36 + d/(w*COSL)*0.18){ t.t = 2; break; } } }
+  // --- rivers (decorative + slow crossing)
+  const riverPaths = [];
+  for (const k in RIVERS){ const pts = RIVERS[k], wp = [];
+    for (let j=0;j<pts.length;j+=2) wp.push(xOfLon(pts[j]), yOfLat(pts[j+1]));
+    riverPaths.push({name:k, wp});
+    stamp(pts, t => { if (t.t===2) t.t=0; if (t.t===0) t.river = true; }); }
+  // --- biomes
+  const nearRiver = (t, names, dmax) => { for (const nm of names){ const p=RIVERS[nm]; for (let j=0;j+3<p.length;j+=2) if (segDist(t.lon,t.lat,p[j],p[j+1],p[j+2],p[j+3])<dmax) return true; } return false; };
+  for (const t of T){ if (t.t!==0) continue; const lon=t.lon, lat=t.lat; let b=0;
+    const africa = lon<34.6 && lat<37.6 && !(lon>32.3 && lat>31.3) && !(lon>-6 && lon<11.5 && lat>34.6);
+    if (africa && lat < (lon<11 ? 32.2 : 31.3) && !(lat>30.0 && lon>29.5 && lon<32.3) && !nearRiver(t,['Nile'],0.45)) b=3;
+    else if (lon>35.6 && lon<57 && lat<33.8 && !(lon<36.4 && lat>31) && !(lon>46.5 && lat>29.6 && lon<48.6 && lat<31.5 && nearRiver(t,['Tigris','Euphrates'],0.6)) && !(lat<17.5 && lon>43 && lon<46.5) && !(lon>48.5 && lat>29.5) && !nearRiver(t,['Euphrates','Tigris'],0.5)) b=3;
+    else if (lon>52 && lon<60 && lat>29 && lat<35.3) b=3;
+    else if (lat>=44 && lat<=52 && lon>=28 && lon<=61) b=2;
+    else if ((lat>=45.8 && lat<=47.8 && lon>=19 && lon<=22) || (lat>=38 && lat<=40 && lon>=31 && lon<=36)) b=2;
+    else if (lat>=52.5) b=1;
+    t.biome = b; }
+  // --- connectivity
+  const labelLand = () => { const comp=new Int32Array(T.length).fill(-1), sizes=[];
+    for (const t of T){ if (t.t!==0||comp[t.i]>=0) continue; const c=sizes.length; let n=0; const st=[t.i]; comp[t.i]=c;
+      while(st.length){ const u=T[st.pop()]; n++; for(const v of u.nk) if(v>=0&&comp[v]<0&&T[v].t===0){comp[v]=c;st.push(v);} } sizes.push(n); }
+    return {comp,sizes}; };
+  // --- cities
+  const towns = [], caps = [];
+  const findSpot = (lon, lat, wantCoast) => {
+    let s = tileAtLL(lon, lat); if (s<0) return null;
+    const seen=new Set([s]), q=[s]; let best=null;
+    for (let h=0; h<q.length && h<200; h++){ const t=T[q[h]];
+      if (t.t===0 && !t.town && !t.ford){ const coastal = t.nk.some(n=>n>=0&&T[n].t===1); if (!wantCoast || coastal){ best=t; break; } if (!best) best=t; }
+      for (const n of t.nk) if (n>=0 && !seen.has(n)){ seen.add(n); q.push(n); } }
+    return best;
+  };
+  for (const [name, lon, lat, type, owner, port] of CITIES){
+    const t = findSpot(lon, lat, !!port); if (!t) continue;
+    t.town = type; t.name = name; t.owner = owner ? PERM[owner] : 0; if (port) t.bld = 'port';
+    t.g = owner ? (type===3 ? 18 : type===2 ? 9 : 5) : (type===2 ? 7+Math.floor(rng()*5) : 3+Math.floor(rng()*4));
+    towns.push(t); if (type===3) caps[t.owner] = t;
+  }
+  caps[BYZ].g = 20;
+  const byName = n => towns.find(t=>t.name===n);
+  byName('Rome').g = 16; byName('Manzikert').g = 8; byName('Theodosiopolis').g = 10;
+  // open mountain-locked pockets so every mainland town is reachable
+  let {comp, sizes} = labelLand(); const mainC = comp[caps[1].i];
+  for (const tw of towns){
+    if (comp[tw.i]===mainC) continue;
+    const prev = new Map([[tw.i,-1]]), q=[tw.i]; let hit=-1;
+    for (let h=0; h<q.length && hit<0; h++){ const u=T[q[h]];
+      for (const v of u.nk){ if (v<0||prev.has(v)||T[v].t===1) continue; prev.set(v,u.i); if (T[v].t===0 && comp[v]===mainC){ hit=v; break; } q.push(v); } }
+    if (hit>=0) for (let c=prev.get(hit); c>=0; c=prev.get(c)) if (T[c].t===2) T[c].t=0;
+  }
+  ({comp, sizes} = labelLand());
+  for (const t of T) if (t.t===0 && sizes[comp[t.i]]<3 && !t.town) t.t = 1;
+  ({comp, sizes} = labelLand());
+  for (const t of T) t.land = t.t===0 ? comp[t.i] : -1;
+  const mainland = comp[caps[1].i];
+  // water bodies + coast
+  const wet = t => t.t===1 || t.ford;   // ships may sail through the straits' crossing tiles
+  let nb=0; for (const t of T){ if (!wet(t)||t.body>=0) continue; const st=[t.i]; t.body=nb;
+    while(st.length){ const u=T[st.pop()]; for (const v of u.nk) if (v>=0&&wet(T[v])&&T[v].body<0){ T[v].body=nb; st.push(v);} } nb++; }
+  for (const t of T) t.sea = wet(t);
+  for (const t of T) if (t.t===0) t.coast = t.nk.some(n=>n>=0&&T[n].t===1);
+  for (const t of towns) if (t.bld==='port' && !t.coast) t.bld = null;
+  // starting territory: grow from each owned town (capitals reach further)
+  const q = [], depth = new Int8Array(T.length).fill(-1);
+  for (const t of towns) if (t.owner){ depth[t.i] = t.town===3?5:t.town===2?4:3; q.push(t.i); }
+  for (let h=0; h<q.length; h++){ const u=T[q[h]], d=depth[u.i]; if (d<=0) continue;
+    for (const v of u.nk){ if (v<0) continue; const w=T[v]; if (w.t!==0 || w.owner || depth[v]>=0) continue; w.owner=u.owner; depth[v]=d-1; q.push(v); } }
+  // Alp Arslan's host waits at Ahlat
+  byName('Ahlat').g = host || 45;
+  let landCount = 0; for (const t of T) if (t.t===0) landCount++;
+  return {T, towns, caps, riverPaths, landCount, mainland, nBodies: nb};
+}
+/* ============================== constants ============================== */
+const SPEED_BASE = 0.85, SPEED_K = 0.16;                       // hexes per second = BASE / (1 + K*sqrt(troops))
+const speedFor = n => SPEED_BASE/(1+SPEED_K*Math.sqrt(Math.max(1,n)));
+const PROD = [0, 0.16, 0.26, 0.5], TCAP = [0, 50, 100, Infinity], GOLD = [0, 0.35, 0.6, 1.5];
+const FACTORY_GOLD = 1.0, RAIL_SPEED = 7, RAIL_MAX = 30, TRADE_SPEED = 1.5, WAR_SPEED = 2.0, SHIP_CAP = 60, WAR_HP = 30;
+const FORT_R = 2, FORT_SLOW = 0.4, FORT_DEF = 1.5, REFUND = 0.5, TRUCE = 120;
+const COST = {town:[120,50], fort:[60,20], factory:[150,75], station:[90,30], port:[110,50], trade:[70,15], war:[160,30]};
+const KIND_NAME = {town:'Town', fort:'Fort', factory:'Factory', station:'Train station', port:'Port', trade:'Trade ship', war:'Warship'};
+const DIFFS = {
+  easy:  {interval:6,   income:0.8,  margin:1.35, plans:1, range:24, reserve:8,  capMax:50,  warP:0.05, noise:.35, maxTowns:5,  maxFac:2, maxFort:3, buf:40},
+  normal:{interval:3.5, income:1.0,  margin:1.2,  plans:2, range:32, reserve:12, capMax:90,  warP:0.12, noise:.25, maxTowns:10, maxFac:4, maxFort:6, buf:20},
+  hard:  {interval:2,   income:1.15, margin:1.1,  plans:3, range:40, reserve:16, capMax:130, warP:0.2,  noise:.15, maxTowns:16, maxFac:6, maxFort:9, buf:10}};
+const stepMult = t => t.ford ? 0.6 : t.river ? 0.75 : t.biome===3 ? 0.8 : t.biome===1 ? 0.9 : 1;
+const BIOME = ['Plains','Forest','Steppe','Desert'];
+
+/* ============================== game state ============================== */
+let G = null, selPick = 1;
+const cv = $('c'); let ctx = cv.getContext('2d');
+const mini = $('miniC'), mctx = mini.getContext('2d');
+let VW = 0, VH = 0, DPR = 1;
+const cam = {x:0, y:0, z:0.5};
+const fx = [];
+let PREV, MARK, QBUF, DIST, markV = 0;
+
+function newGame(){
+  setFactions(selPick); setColors();
+  const pk = PICKS[selPick], seed = (Math.random()*1e9)|0, W = buildWorld(seed, pk.seljukHost), N = W.T.length, NF = FACTIONS.length-1;
+  PREV = new Int32Array(N); MARK = new Uint32Array(N); QBUF = new Int32Array(N); DIST = new Int16Array(N); markV = 0;
+  const F = [null], P = {...DIFFS[pk.ai], ...pk.aiTune};
+  for (let id=1; id<=NF; id++) F.push({...FACTIONS[id], alive:true, gold: id===1 ? pk.gold : (id===BYZ ? 130 : 100), isBot: id!==1, P,
+    botT: 1.5+id*0.37, botQ: [], capT: W.caps[id], built:{town:0}, lastProp:-999, propCD:{}, troops:0, ntowns:0, land:0, rate:0, elimBy:0});
+  if (pk.facTune) for (const id in pk.facTune) F[id].P = {...P, ...pk.facTune[id]};
+  const war = []; for (let i=0;i<=NF;i++) war.push(new Uint8Array(NF+1));
+  G = {...W, F, NF, seed, pk, pick: selPick, dom: pk.win.dom, armies: [], ships: [], aid: 0, time: 0, speed: 1, paused: false, over: null,
+       sel: null, pct: 50, war, warSince: new Float64Array((NF+1)*(NF+1)), truce: new Float64Array((NF+1)*(NF+1)),
+       adj: null, adjT: -99, fortCover: new Int32Array(N), warMask: new Int32Array(NF+1), bldTiles: [], railLines: [],
+       popups: [], waveI: 0, popups0: 0, seljukAt: pk.seljukAt[0]+Math.random()*(pk.seljukAt[1]-pk.seljukAt[0]), seljukDone: false, warnT: {}, dirty: new Set(), fullDirty: true, pathCache: new Map(),
+       stats: {captured:0, lost:0, elim:0, sent:0, built:0, sunk:0, trade:0}, townTotal: W.towns.length, statT: 0, mode: null };
+  for (const t of W.T) if (t.bld) G.bldTiles.push(t);
+  for (const t of G.bldTiles) if (t.bld==='port') portBodies(t);
+  const cap = F[1].capT; cap.g = pk.capG;
+  if (pk.startForts){ markV++; let h=0, tl=0; QBUF[tl++]=cap.i; MARK[cap.i]=markV; DIST[cap.i]=0; let n=0;
+    while (h<tl && n<pk.startForts){ const t=G.T[QBUF[h++]]; if (t.owner===1 && t.t===0 && !t.town && !t.bld && !t.ford && t!==cap){ t.bld='fort'; G.bldTiles.push(t); n++; }
+      if (DIST[t.i]<3) for (const k of t.nk) if (k>=0 && MARK[k]!==markV){ MARK[k]=markV; DIST[k]=DIST[t.i]+1; QBUF[tl++]=k; } } }
+  if (pk.startShips && cap.bld==='port'){ for (let k=0;k<(pk.startShips.trade||0);k++) newShip(1,'trade',cap); for (let k=0;k<(pk.startShips.war||0);k++) newShip(1,'war',cap); }
+  recomputeForts(); recomputeRail(); computeAdj(); countAll();
+  return G;
+}
+const key2 = (a,b) => a*(G.NF+1)+b;
+const atWar = (a,b) => a!==b && (a===0 || b===0 || G.war[a][b]===1);
+const canEnter = (owner, t) => t.t===0 && (t.owner===owner || t.owner===0 || G.war[owner][t.owner]===1);
+const warTime = (a,b) => G.time - G.warSince[key2(a,b)];
+const inTruce = (a,b) => G.time < G.truce[key2(a,b)];
+function refreshWarMask(){ for (let a=1;a<=G.NF;a++){ let m=0; for (let b=1;b<=G.NF;b++) if (G.war[a][b]) m |= 1<<b; G.warMask[a]=m; } }
+function declareWar(a, b, quiet){
+  if (a===b || !a || !b || G.war[a][b] || !G.F[a].alive || !G.F[b].alive || inTruce(a,b)) return false;
+  G.war[a][b] = G.war[b][a] = 1; G.warSince[key2(a,b)] = G.warSince[key2(b,a)] = G.time; refreshWarMask();
+  if (!quiet){
+    const A = G.F[a], B = G.F[b];
+    if (b===1){ toast(`${A.name} declared war on you!`, 'red'); sfx.warn(); }
+    else if (a===1) toast(`You declared war on ${B.full}.`, 'blue');
+    else toast(`${A.name} declared war on ${B.name}.`, '');
+  }
+  if (typeof Music!=='undefined') Music.onWar(a,b);
+  return true;
+}
+function makePeace(a, b, quiet){
+  if (!G.war[a][b]) return false;
+  G.war[a][b] = G.war[b][a] = 0; G.truce[key2(a,b)] = G.truce[key2(b,a)] = G.time + TRUCE; refreshWarMask();
+  for (const f of [G.F[a], G.F[b]]) if (f.botQ) f.botQ.length = 0;
+  if (!quiet){ const other = a===1 ? b : b===1 ? a : 0;
+    if (other) { toast(`Peace with ${G.F[other].name}. A ${TRUCE}s truce begins.`, 'blue'); sfx.capture(); }
+    else toast(`${G.F[a].name} and ${G.F[b].name} made peace.`, ''); }
+  G.popups = G.popups.filter(p => !(p.from===a && b===1 || p.from===b && a===1));
+  return true;
+}
+// does faction `b` accept peace offered by `a`?
+function acceptsPeace(b, a){
+  if (!G.F[b].isBot) return false;
+  const r = strength(b)/Math.max(1,strength(a)), wt = warTime(a,b);
+  if (b===2 && a===BYZ) return (r < 0.5 && wt > 180) || wt > 600;
+  return (r < 1.6 && wt > 60) || wt > 300;
+}
+function strength(id){ const f = G.F[id]; return f.troops + f.ntowns*6 + f.gold*0.05; }
+
+/* ============================== pathfinding ============================== */
+function findPath(from, to, owner){
+  const T = G.T; if (from===to || !canEnter(owner, T[to])) return null;
+  const run = block => {
+    markV++; let h=0, tl=0; QBUF[tl++]=from; MARK[from]=markV; PREV[from]=-1; let found=false;
+    while (h<tl){ const c=QBUF[h++]; if (c===to){ found=true; break; } const nk=T[c].nk;
+      for (let k=0;k<6;k++){ const n=nk[k]; if (n<0||MARK[n]===markV) continue; const t=T[n];
+        if (!canEnter(owner,t)) continue;
+        if (block && n!==to && t.owner!==owner && t.g>=1) continue;
+        MARK[n]=markV; PREV[n]=c; QBUF[tl++]=n; } }
+    if (!found) return null; const p=[]; for (let c=to;c!==-1;c=PREV[c]) p.push(c); return p.reverse();
+  };
+  return run(true) || run(false);
+}
+// bounded BFS outward over tiles `owner` may walk; read results with dAt() before the next BFS
+function bfsOut(src, owner, maxD){
+  const T = G.T; markV++; let h=0, tl=0; QBUF[tl++]=src; MARK[src]=markV; DIST[src]=0;
+  while (h<tl){ const c=QBUF[h++], d=DIST[c]; if (d>=maxD) continue; const nk=T[c].nk;
+    for (let k=0;k<6;k++){ const n=nk[k]; if (n<0||MARK[n]===markV) continue; const t=T[n]; if (t.t!==0 || !(t.owner===owner||t.owner===0||G.war[owner][t.owner])) continue;
+      MARK[n]=markV; DIST[n]=d+1; QBUF[tl++]=n; } }
+  return tl;
+}
+const dAt = i => MARK[i]===markV ? DIST[i] : -1;
+// ship routes over water (start/end may be the land tiles of ports or landing sites)
+function shipPath(from, to){
+  const T = G.T; if (from===to) return null; markV++;
+  let h=0, tl=0; QBUF[tl++]=from; MARK[from]=markV; PREV[from]=-1; let found=false;
+  while (h<tl){ const c=QBUF[h++]; if (c===to){ found=true; break; } const nk=T[c].nk;
+    for (let k=0;k<6;k++){ const n=nk[k]; if (n<0||MARK[n]===markV) continue; if (!T[n].sea && n!==to) continue;
+      MARK[n]=markV; PREV[n]=c; QBUF[tl++]=n; } }
+  if (!found) return null; const p=[]; for (let c=to;c!==-1;c=PREV[c]) p.push(c); return p.reverse();
+}
+function cachedShipPath(a, b){ const k=a+':'+b; if (!G.pathCache.has(k)){ if (G.pathCache.size>3000) G.pathCache.clear(); G.pathCache.set(k, shipPath(a,b)); } return G.pathCache.get(k); }
+const armyDest = a => a.rail ? a.to : a.path[a.path.length-1];
+const armyRemaining = a => { if (!a.rail) return (a.path.length-1-a.i) - a.t; let d=(1-a.t)*a.d; for (let k=a.k+1;k+1<a.hops.length;k++) d += cubeDist(G.T[a.hops[k]], G.T[a.hops[k+1]]); return d; };
+
+/* ============================== economy & buildings ============================== */
+function countKind(owner, kind){
+  if (kind==='town') return G.F[owner].built.town;
+  if (kind==='trade' || kind==='war'){ let n=0; for (const s of G.ships) if (s.owner===owner && s.kind===kind) n++; return n; }
+  let n=0; for (const t of G.bldTiles) if (t.bld===kind && t.owner===owner) n++; return n;
+}
+const costOf = (owner, kind) => COST[kind][0] + COST[kind][1]*countKind(owner, kind);
+const refundOf = (owner, kind) => Math.max(10, Math.floor(REFUND*(COST[kind][0] + COST[kind][1]*Math.max(0, countKind(owner,kind)-1))));
+function portBodies(t){ const s=new Set(); for (const n of t.nk) if (n>=0 && G.T[n].sea) s.add(G.T[n].body); t.bodies=[...s]; }
+function dockedShips(port, kind){ return G.ships.filter(s => s.home===port.i && s.state==='dock' && (!kind || s.kind===kind)); }
+// '' when allowed, otherwise the reason
+function buildBlock(owner, t, kind){
+  const f = G.F[owner];
+  if (kind==='trade' || kind==='war'){
+    if (t.owner!==owner || t.bld!=='port') return 'Select one of your ports.';
+    if (kind==='trade' && G.ships.filter(s=>s.home===t.i && s.kind==='trade').length >= 3) return 'This port already runs 3 trade ships.';
+  } else {
+    if (t.owner!==owner) return 'Build on your own land.';
+    if (t.t!==0 || t.ford) return 'Cannot build here.';
+    if (kind==='port'){ if (!t.coast) return 'Ports must be on the coast.'; if (t.bld) return 'This tile already has a '+KIND_NAME[t.bld].toLowerCase()+'.'; }
+    else if (kind==='town'){ if (t.town) return 'Already a town.'; if (t.bld && t.bld!=='port') return 'Tile has a '+KIND_NAME[t.bld].toLowerCase()+'.'; }
+    else { if (t.town) return 'Needs an open tile (not a town).'; if (t.bld) return 'Tile already has a '+KIND_NAME[t.bld].toLowerCase()+'.'; }
+  }
+  const c = costOf(owner, kind); if (f.gold < c) return `Need ${Math.ceil(c-f.gold)} more gold.`;
+  return '';
+}
+function doBuild(owner, t, kind){
+  if (buildBlock(owner, t, kind)) return false;
+  const f = G.F[owner], c = costOf(owner, kind); f.gold -= c;
+  if (owner===1) G.stats.built++;
+  if (kind==='trade' || kind==='war'){ newShip(owner, kind, t); spawnFx(t.x, t.y, f.col, (kind==='war'?'WARSHIP':'TRADE SHIP')+' -'+c+'g', true); return true; }
+  if (kind==='town'){ f.built.town++; t.town=1; t.since=G.time; t.name = newTownName(t); if (!G.towns.includes(t)) G.towns.push(t); }
+  else { t.bld = kind; if (!G.bldTiles.includes(t)) G.bldTiles.push(t); if (kind==='port') portBodies(t); if (kind==='fort') recomputeForts(); if (kind==='station') recomputeRail(); }
+  markDirty(t.i); spawnFx(t.x, t.y, f.col, KIND_NAME[kind].toUpperCase()+' -'+c+'g', true);
+  if (owner===1) sfx.capture();
+  return true;
+}
+// X: demolish the building first, otherwise raze the town
+function demolishWhat(t){ if (t.bld && !(t.bld==='port' && t.town===3)) return t.bld; if (t.town===1||t.town===2) return 'town'; return null; }
+function doDemolish(owner, t){
+  const k = demolishWhat(t); if (!k || t.owner!==owner) return false;
+  const f = G.F[owner]; let r;
+  if (k==='town'){ r = refundOf(owner,'town'); if (f.built.town>0) f.built.town--; t.town=0; t.name=''; t.razedAt=G.time; if (t.bld==='port') removeBld(t); }
+  else { r = refundOf(owner,k); removeBld(t); }
+  f.gold += r; markDirty(t.i); spawnFx(t.x, t.y, '#ff9f1c', (k==='town'?'RAZED':'DEMOLISHED')+' +'+r+'g', true);
+  return true;
+}
+function removeBld(t){
+  const k=t.bld; t.bld=null; G.bldTiles = G.bldTiles.filter(x=>x!==t);
+  if (k==='fort') recomputeForts(); if (k==='station') recomputeRail(); if (k==='port') portLost(t);
+}
+function newTownName(t){
+  const near = G.towns.filter(x=>x.name && x.town).reduce((a,b)=> cubeDist(a,t)<=cubeDist(b,t)?a:b);
+  const base = ['Kastron','Polis','Chora','Akropolis','Phrourion','Emporion','Limen','Kome'];
+  return `${base[(t.i*7)%base.length]} ${near.name}`;
+}
+function recomputeForts(){
+  const C = G.fortCover; C.fill(0);
+  for (const t of G.bldTiles){ if (t.bld!=='fort' || !t.owner) continue;
+    const b = 1<<t.owner; markV++; let h=0, tl=0; QBUF[tl++]=t.i; MARK[t.i]=markV; DIST[t.i]=0;
+    while (h<tl){ const c=QBUF[h++]; C[c] |= b; if (DIST[c]>=FORT_R) continue; for (const n of G.T[c].nk) if (n>=0 && MARK[n]!==markV){ MARK[n]=markV; DIST[n]=DIST[c]+1; QBUF[tl++]=n; } } }
+}
+function recomputeRail(){
+  const L = []; const byOwner = {};
+  for (const t of G.bldTiles) if (t.bld==='station' && t.owner) (byOwner[t.owner] = byOwner[t.owner]||[]).push(t);
+  for (const o in byOwner){ const S=byOwner[o]; if (S.length<2) continue;           // Prim's MST per faction
+    const inT = [S[0]], rest = S.slice(1);
+    while (rest.length){ let best=null, bd=1e9, bk=-1;
+      for (const a of inT) rest.forEach((b,k)=>{ if (a.land!==b.land) return; const d=cubeDist(a,b); if (d>RAIL_MAX) return; if (d<bd){ bd=d; best=[a,b]; bk=k; } });
+      if (!best){ inT.push(rest.shift()); continue; }
+      L.push({owner:+o, a:best[0], b:best[1]}); inT.push(rest.splice(bk,1)[0]); } }
+  G.railLines = L;
+}
+// rail network: stations within RAIL_MAX hexes of each other are linked; trains hop along the chain
+function railRoute(owner, a, b){
+  if (!a || !b || a===b || a.bld!=='station' || b.bld!=='station' || a.owner!==owner || b.owner!==owner || a.land!==b.land) return null;
+  const S = G.bldTiles.filter(t => t.bld==='station' && t.owner===owner && t.land===a.land);
+  const prev = new Map([[a,null]]), q = [a];
+  for (let h=0; h<q.length; h++){ const u=q[h]; if (u===b) break; for (const v of S) if (!prev.has(v) && cubeDist(u,v)<=RAIL_MAX){ prev.set(v,u); q.push(v); } }
+  if (!prev.has(b)) return null; const r=[]; for (let c=b; c; c=prev.get(c)) r.push(c.i); return r.reverse();
+}
+const railOK = (owner, a, b) => !!railRoute(owner, a, b);
+const routeLen = r => { let d=0; for (let k=0;k+1<r.length;k++) d += cubeDist(G.T[r[k]], G.T[r[k+1]]); return d; };
+function computeAdj(){
+  const NF = G.NF, A = []; for (let i=0;i<=NF;i++) A.push(new Uint8Array(NF+1));
+  for (const t of G.T){ if (t.t!==0 || !t.owner) continue; for (const n of t.nk){ if (n<0) continue; const o=G.T[n].owner; if (o && o!==t.owner && G.T[n].t===0) A[t.owner][o]=1; } }
+  // also count rivals whose towns lie close across a strait or narrow sea
+  for (const a of G.towns) for (const b of G.towns) if (a.owner && b.owner && a.owner!==b.owner && Math.abs(a.c-b.c)<9 && cubeDist(a,b)<=8) A[a.owner][b.owner]=1;
+  G.adj = A; G.adjT = G.time;
+}
+function countAll(){
+  for (const f of G.F) if (f){ f.troops=0; f.ntowns=0; f.land=0; f.rate=0; }
+  for (const t of G.T){ if (!t.owner) continue; const f=G.F[t.owner]; f.land++; f.troops+=t.g; }
+  for (const t of G.towns) if (t.owner && t.town){ const f=G.F[t.owner]; f.ntowns++; f.rate += GOLD[t.town]*(f.isBot?f.P.income:1); }
+  for (const t of G.bldTiles) if (t.bld==='factory' && t.owner){ const f=G.F[t.owner]; f.rate += FACTORY_GOLD*(f.isBot?f.P.income:1); }
+  for (const a of G.armies) G.F[a.owner].troops += a.n;
+  for (const s of G.ships) if (s.n) G.F[s.owner].troops += s.n;
+}
+
+/* ============================== armies ============================== */
+function toast(msg, kind=''){
+  const box = $('toasts'); if (!box) return;
+  const el = document.createElement('div'); el.className = 'toast panel '+kind; el.textContent = msg;
+  box.appendChild(el); while (box.children.length>6) box.removeChild(box.firstChild);
+  setTimeout(()=>{ el.style.opacity=0; setTimeout(()=>el.remove(),600); }, 5600);
+}
+function spawnFx(x, y, col, txt, big){ if (fx.length<80) fx.push({x, y, t:0, dur: big?1.5:1.0, col, txt, big}); }
+function markDirty(i){ G.dirty.add(i); }
+function launch(owner, fi, ti, n){
+  const from = G.T[fi], to = G.T[ti]; if (!from || !to || from.owner!==owner) return null;
+  n = Math.min(Math.floor(n), Math.floor(from.g)); if (n<1) return null;
+  let a;
+  const route = railRoute(owner, from, to);
+  if (route){
+    a = {id: ++G.aid, owner, n, rail:true, hops: route, k:0, from: fi, to: ti, d: Math.max(1, cubeDist(from, G.T[route[1]])), t:0, dead:false};
+  } else {
+    const p = findPath(fi, ti, owner); if (!p || p.length<2) return null;
+    a = {id: ++G.aid, owner, n, path: p, i:0, t:0, dead:false};
+  }
+  from.g -= n; G.armies.push(a);
+  if (owner===1){ G.stats.sent += n; sfx.send(); }
+  else if (to.owner===1 && to.town && (G.warnT[ti]||-99) < G.time-10){
+    G.warnT[ti] = G.time; sfx.warn();
+    toast(`${G.F[owner].name} army (${n}) marching on ${to.name} — ETA ${Math.round(armyRemaining(a)/(a.rail?RAIL_SPEED:speedFor(n)))}s`, 'warn');
+  }
+  return a;
+}
+function casualty(owner, n){ if (owner===1) G.stats.lost += n; }
+// attack a tile; returns attacking survivors (>0 means the tile was taken)
+function assault(tile, owner, n){
+  const defOwner = tile.owner, mult = tile.bld==='fort' ? FORT_DEF : 1, def = tile.g*mult;
+  if (n > def){
+    if (tile.g>=1){ casualty(owner, def); casualty(defOwner, tile.g); spawnFx(tile.x, tile.y, '#ffd35c', '-'+Math.round(tile.g)); sfx.fight(); }
+    n -= def; tile.g = 0; capture(tile, owner); return n;
+  }
+  casualty(owner, n); casualty(defOwner, n/mult);
+  tile.g = Math.max(0, tile.g - n/mult); spawnFx(tile.x, tile.y, '#ffd35c', '-'+Math.round(n)); sfx.fight();
+  return 0;
+}
+// troops arrive at a tile at the end of a march, rail trip or landing
+function resolveArrival(owner, n, tile){
+  if (tile.owner===owner){ tile.g += n; return true; }
+  if (!canEnter(owner, tile)) return false;
+  const s = assault(tile, owner, n); if (s>=0.5) tile.g = s; return true;
+}
+function capture(tile, owner){
+  const old = tile.owner; if (old===owner) return;
+  tile.owner = owner; tile.since = G.time; markDirty(tile.i);
+  if (tile.bld==='fort') recomputeForts();
+  if (tile.bld==='station') recomputeRail();
+  if (tile.bld==='port') portLost(tile);
+  if (!tile.town) return;
+  // the town's hinterland follows it
+  markV++; let h=0, tl=0; QBUF[tl++]=tile.i; MARK[tile.i]=markV; DIST[tile.i]=0;
+  while (h<tl){ const c=QBUF[h++]; if (DIST[c]>=2) continue;
+    for (const n of G.T[c].nk){ if (n<0||MARK[n]===markV) continue; MARK[n]=markV; const t=G.T[n];
+      if (t.t!==0 || t.town) continue; DIST[n]=DIST[c]+1; QBUF[tl++]=n;
+      if ((t.owner===0 || t.owner===old) && t.g<1 && t.owner!==owner){ t.owner=owner; markDirty(n); if (t.bld==='fort') recomputeForts(); if (t.bld==='station') recomputeRail(); if (t.bld==='port') portLost(t); } } }
+  spawnFx(tile.x, tile.y, G.F[owner].col, 'CAPTURED', true);
+  const nm = tile.town===3 ? 'the capital '+tile.name : tile.name;
+  if (owner===1){ G.stats.captured++; toast(`You captured ${nm}!`, 'blue'); sfx.capture(); }
+  else if (old===1){ toast(`${G.F[owner].name} captured ${nm} from you`, 'red'); sfx.lose(); }
+  if (tile.town===3 && old>0) eliminate(old, owner, tile);
+}
+function eliminate(old, by, capTile){
+  const F = G.F[old]; F.alive = false; F.elimBy = by; if (by===1) G.stats.elim++;
+  const loot = Math.floor(F.gold*0.5); G.F[by].gold += loot; F.gold = 0;
+  capTile.town = 2;
+  for (const t of G.T) if (t.owner===old){ t.owner = 0; markDirty(t.i); }
+  for (const a of G.armies) if (a.owner===old) a.dead = true;
+  for (const s of G.ships) if (s.owner===old) s.dead = true;
+  for (let b=1;b<=G.NF;b++){ G.war[old][b]=G.war[b][old]=0; }
+  refreshWarMask(); recomputeForts(); recomputeRail(); if (F.botQ) F.botQ.length = 0;
+  G.popups = G.popups.filter(p => p.from!==old);
+  const msg = old===2 ? `The Seljuk Sultanate has fallen to ${G.F[by].name}! Isfahan is taken.` : `${F.full} was destroyed by ${G.F[by].name}!${loot?` (+${loot} gold loot)`:''}`;
+  toast(msg, by===1 || old===2 ? 'blue' : 'warn');
+  spawnFx(capTile.x, capTile.y, G.F[by].col, 'ELIMINATED', true);
+  if (old===1) endGame('lose', by);
+  else if (old===2 && G.pk.win.seljuk && G.F[1].alive) endGame('win', by, 'seljuk');
+  else if (G.pk.win.caps && by===1 && G.stats.elim >= G.pk.win.caps) endGame('win', 1, 'caps');
+}
+function checkWin(){
+  const w = G.pk.win, B = G.F[1]; if (!B.alive || G.over) return;
+  if (B.ntowns >= Math.ceil(w.dom*G.townTotal)) endGame('win', 1, 'dominance');
+  else if (w.trade && G.stats.trade >= w.trade) endGame('win', 1, 'trade');
+}
+function armyPos(a){
+  if (a.rail){ const A=G.T[a.hops[a.k]], B=G.T[a.hops[a.k+1]]; return {x: A.x+(B.x-A.x)*a.t, y: A.y+(B.y-A.y)*a.t}; }
+  const A = G.T[a.path[a.i]], B = G.T[a.path[Math.min(a.i+1, a.path.length-1)]];
+  return {x: A.x+(B.x-A.x)*a.t, y: A.y+(B.y-A.y)*a.t};
+}
+function reroute(a){
+  const here = a.path[a.i], dest = armyDest(a), T = G.T;
+  let p = findPath(here, dest, a.owner);
+  if (!p){ const ht = T[here]; if (ht.owner===a.owner){ ht.g += a.n; a.dead = true; return; }
+    const cap = G.F[a.owner].capT; p = cap && cap.owner===a.owner ? findPath(here, cap.i, a.owner) : null; }
+  if (!p){ const cap = G.F[a.owner].capT; if (cap && cap.owner===a.owner) cap.g += a.n; a.dead = true; return; }
+  a.path = p; a.i = 0; a.t = 0;
+}
+function stepArmy(a, dt){
+  const T = G.T;
+  if (a.rail){ a.t += RAIL_SPEED*dt/a.d;
+    while (a.t>=1 && !a.dead){
+      if (a.k+2 >= a.hops.length){ a.dead = true; const t=T[a.to];
+        if (!resolveArrival(a.owner, a.n, t)){ const c=G.F[a.owner].capT; if (c.owner===a.owner) c.g += a.n; } break; }
+      const nd = Math.max(1, cubeDist(T[a.hops[a.k+1]], T[a.hops[a.k+2]])); a.t = (a.t-1)*a.d/nd; a.d = nd; a.k++; }
+    return; }
+  let nx = T[a.path[a.i+1]];
+  if (!canEnter(a.owner, nx)){ reroute(a); if (a.dead) return; nx = T[a.path[a.i+1]]; }
+  let sp = speedFor(a.n)*stepMult(nx); if (G.fortCover[nx.i] & G.warMask[a.owner]) sp *= FORT_SLOW;
+  a.t += sp*dt;
+  while (a.t>=1 && !a.dead){
+    a.t -= 1; a.i++;
+    const tile = T[a.path[a.i]], fin = a.i===a.path.length-1;
+    if (tile.owner===a.owner){ if (fin){ tile.g += a.n; a.dead = true; } }
+    else if (!canEnter(a.owner, tile)){ a.i--; a.t = 0; reroute(a); return; }
+    else { const s = assault(tile, a.owner, a.n); if (s<0.5){ a.dead = true; } else { a.n = s; if (fin){ tile.g = s; a.dead = true; } } }
+    if (G.over) return;
+    if (!a.dead && !canEnter(a.owner, T[a.path[a.i+1]])){ reroute(a); return; }
+  }
+}
+
+/* ============================== ships ============================== */
+function newShip(owner, kind, port){
+  const s = {id: ++G.aid, owner, kind, home: port.i, at: port.i, path: null, i:0, t:0, state:'dock', wait: 1+Math.random()*2,
+             hp: kind==='war'?WAR_HP:6, n:0, dead:false, dest:-1, landAt:-1, target:null, retarget:0, slot: G.ships.filter(x=>x.home===port.i).length};
+  G.ships.push(s); return s;
+}
+function shipPos(s){
+  if (s.state==='dock' || !s.path){ const p=G.T[s.at]; if (p.sea) return {x:p.x, y:p.y};
+    const w = p.nk.map(n=>G.T[n]).filter(t=>t && t.sea), k = s.slot % Math.max(1,w.length), q = w[k] || p, j = Math.floor(s.slot/Math.max(1,w.length));
+    return {x: p.x+(q.x-p.x)*(0.62+0.12*j), y: p.y+(q.y-p.y)*(0.62+0.12*j)}; }
+  const A = G.T[s.path[s.i]], B = G.T[s.path[Math.min(s.i+1,s.path.length-1)]];
+  return {x: A.x+(B.x-A.x)*s.t, y: A.y+(B.y-A.y)*s.t};
+}
+const shipTile = s => s.path ? s.path[Math.min(s.i + (s.t>0.5?1:0), s.path.length-1)] : s.at;
+function sail(s, path, state){ if (!path || path.length<2) return false; s.path = path; s.i = 0; s.t = 0; s.state = state; return true; }
+function portLost(port){
+  for (const s of G.ships){ if (s.home!==port.i || s.dead) continue;
+    if (port.owner===s.owner && port.bld==='port') continue;
+    const alt = G.bldTiles.find(t => t.bld==='port' && t.owner===s.owner && t.bodies && port.bodies && t.bodies.some(b=>port.bodies.includes(b)));
+    if (alt){ s.home = alt.i; if (s.state==='dock'){ s.at = alt.i; s.path = null; } }
+    else { s.dead = true; if (s.owner===1) toast(`Your ${s.kind==='war'?'warship':'trade ship'} was lost with ${port.name||'its port'}.`, 'red'); }
+  }
+}
+function tradePartner(s){
+  const home = G.T[s.home]; if (!home.bodies) portBodies(home);
+  let best=null, bs=-1e9;
+  for (const p of G.bldTiles){ if (p.bld!=='port' || p===home) continue; if (p.owner && p.owner!==s.owner && G.war[s.owner][p.owner]) continue;
+    if (!p.bodies) portBodies(p); if (!p.bodies.some(b=>home.bodies.includes(b))) continue;
+    const d = cubeDist(p, home); if (d<6) continue;
+    const sc = -Math.abs(d-50)*0.6 + (p.owner!==s.owner?6:0) + Math.random()*12;
+    if (sc>bs){ bs=sc; best=p; } }
+  return best;
+}
+function sink(s, by){
+  s.dead = true; const p = shipPos(s); spawnFx(p.x, p.y, '#ff9f1c', 'SUNK'+(s.n?' (-'+Math.round(s.n)+')':''), true); sfx.fight();
+  casualty(s.owner, s.n);
+  if (s.owner===1) toast(`Your ${s.kind==='war'?'warship':'trade ship'} was sunk by ${G.F[by].name}!`, 'red');
+  else if (by===1){ G.stats.sunk++; toast(`You sank a ${G.F[s.owner].name} ${s.kind==='war'?'warship':'trade ship'}.`, 'blue'); }
+}
+function seaTransport(owner, portIdx, targetIdx, n){
+  const port = G.T[portIdx], tg = G.T[targetIdx];
+  if (port.owner!==owner || port.bld!=='port') return 'Select one of your ports.';
+  const ws = dockedShips(port, 'war')[0]; if (!ws) return 'No warship docked at this port — buy one (W).';
+  if (tg.t!==0 || !tg.coast) return 'Pick a coastal land tile.';
+  if (tg.owner!==owner && !canEnter(owner, tg)) return 'You are at peace with '+G.F[tg.owner].name+'.';
+  n = Math.min(SHIP_CAP, Math.floor(n), Math.floor(port.g)); if (n<1) return 'No troops at this port.';
+  const p = shipPath(portIdx, targetIdx); if (!p) return 'No sea route to that coast.';
+  port.g -= n; ws.n = n; ws.landAt = targetIdx; sail(ws, p, 'transport');
+  if (owner===1){ sfx.send(); G.stats.sent += n; }
+  else if (tg.owner===1 && tg.town) toast(`${G.F[owner].name} fleet with ${n} troops sails for ${tg.name}!`, 'warn');
+  return '';
+}
+function shipOrder(s, tileIdx){            // player orders for a warship
+  const t = G.T[tileIdx]; if (!t) return;
+  const from = shipTile(s);
+  if (t.bld==='port' && t.owner===s.owner){ const p = s.state==='dock' && s.at===tileIdx ? null : shipPath(from, tileIdx); if (p){ s.home = tileIdx; sail(s, p, 'return'); } return; }
+  if (t.sea){ const p = shipPath(from, tileIdx); if (p) sail(s, p, 'move'); return; }
+}
+function stepShips(dt){
+  const T = G.T, S = G.ships;
+  for (const s of S){
+    if (s.dead) continue;
+    if (s.state==='dock'){
+      s.at = s.home; s.path = null; s.wait -= dt;
+      if (s.wait>0) continue; s.wait = 2.5;
+      if (s.kind==='trade'){ const p = tradePartner(s); if (p){ const path = cachedShipPath(s.home, p.i); if (path && sail(s, path, 'sail')) s.dest = p.i; } else s.wait = 6; }
+      else if (G.warMask[s.owner]) { const e = nearestEnemyShip(s, 6); if (e){ s.target = e; s.state = 'hunt'; s.retarget = 0; s.path=null; } }
+      continue;
+    }
+    if (s.state==='hunt'){
+      const e = s.target; if (!e || e.dead || !G.war[s.owner][e.owner]){ s.target=null; goHome(s); continue; }
+      s.retarget -= dt;
+      if (s.retarget<=0 || !s.path){ s.retarget = 1; const from = s.path ? s.path[Math.min(s.i+1,s.path.length-1)] : s.at;
+        const p = shipPath(from, shipTile(e)); if (p && p.length>=2){ s.path=p; s.i=0; s.t=0; } else if (!s.path){ s.target=null; goHome(s); continue; } }
+    }
+    if (!s.path){ if (s.state==='idle' && G.warMask[s.owner]){ s.wait-=dt; if (s.wait<=0){ s.wait=1.5; const e=nearestEnemyShip(s,6); if (e){ s.target=e; s.state='hunt'; } } } continue; }
+    const sp = s.kind==='war' ? WAR_SPEED : TRADE_SPEED;
+    s.t += sp*dt;
+    while (s.t>=1 && s.path){ s.t -= 1; s.i++;
+      if (s.i >= s.path.length-1){ s.t = 0; arriveShip(s); break; } }
+    if (s.kind==='war' && G.warMask[s.owner] && (s.state==='move' || s.state==='return') && !s.n){ s.wait -= dt; if (s.wait<=0){ s.wait=1.5; const e=nearestEnemyShip(s,5); if (e){ s.target=e; s.state='hunt'; s.retarget=0; } } }
+  }
+  // naval combat
+  const W = S.filter(s=>!s.dead && s.kind==='war');
+  if (W.length) {
+    const pos = new Map(); for (const s of S) if (!s.dead) pos.set(s, shipPos(s));
+    for (const w of W){ if (w.dead || w.state==='dock') continue; const pw = pos.get(w);
+      for (const e of S){ if (e.dead || e===w || !G.war[w.owner][e.owner] || e.state==='dock') continue; const pe = pos.get(e);
+        if (Math.abs(pe.x-pw.x)>34 || Math.hypot(pe.x-pw.x, pe.y-pw.y)>34) continue;
+        if (e.kind==='trade'){ sink(e, w.owner); }
+        else { e.hp -= dt*(5+Math.random()*4)*(w.n?0.8:1); w.hp -= dt*(5+Math.random()*4)*(e.n?0.8:1);
+          if (Math.random()<dt*3) spawnFx((pw.x+pe.x)/2, (pw.y+pe.y)/2, '#ffd35c', 'BOOM');
+          if (e.hp<=0) sink(e, w.owner); if (w.hp<=0){ sink(w, e.owner); break; } } } }
+  }
+  for (const s of S) if (s.state==='dock' && s.kind==='war' && s.hp<WAR_HP) s.hp = Math.min(WAR_HP, s.hp + dt*0.5);
+  if (S.some(s=>s.dead)){ G.ships = S.filter(s=>!s.dead); if (G.sel && G.sel.kind==='ship' && G.sel.s.dead) G.sel = null; }
+}
+function nearestEnemyShip(s, r){
+  const here = G.T[shipTile(s)]; let best=null, bd=r+1;
+  for (const e of G.ships){ if (e.dead || e.owner===s.owner || !G.war[s.owner][e.owner] || e.state==='dock') continue;
+    const d = cubeDist(here, G.T[shipTile(e)]); if (d<bd){ bd=d; best=e; } }
+  return best;
+}
+function goHome(s){
+  const home = G.T[s.home]; const from = s.path ? s.path[Math.min(s.i+(s.t>0?1:0), s.path.length-1)] : s.at;
+  if (home.owner!==s.owner || home.bld!=='port'){ portLost(home); if (s.dead) return; }
+  const p = shipPath(from, s.home);
+  if (!sail(s, p, 'return')){ s.state='dock'; s.at=s.home; s.path=null; }
+}
+function arriveShip(s){
+  const T = G.T, end = s.path[s.path.length-1];
+  if (s.state==='sail'){                              // trade ship reached partner port
+    const p = T[end], pay = Math.round(5 + 0.3*s.path.length);
+    if (p.bld==='port'){ G.F[s.owner].gold += pay; if (s.owner===1){ G.stats.trade += pay; spawnFx(p.x, p.y, '#ffd35c', '+'+pay+'g'); } }
+    s.at = end; const back = cachedShipPath(end, s.home); if (!sail(s, back, 'return')){ s.dead = true; } else s.payHome = pay;
+    return;
+  }
+  if (s.state==='return'){
+    s.at = s.home; s.path = null; s.state = 'dock'; s.wait = 1.5;
+    if (s.kind==='trade' && s.payHome){ const h = T[s.home]; if (h.owner===s.owner){ G.F[s.owner].gold += s.payHome; if (s.owner===1){ G.stats.trade += s.payHome; spawnFx(h.x, h.y, '#ffd35c', '+'+s.payHome+'g'); } } s.payHome = 0; }
+    if (s.n){ const h=T[s.home]; if (h.owner===s.owner) h.g += s.n; s.n = 0; }
+    return;
+  }
+  if (s.state==='transport'){
+    const tg = T[s.landAt], n = s.n; s.n = 0;
+    const ok = resolveArrival(s.owner, n, tg);
+    if (!ok) s.n = n; else spawnFx(tg.x, tg.y, G.F[s.owner].col, 'LANDING', true);
+    s.path = s.path.slice(0, -1); s.i = s.path.length-1; s.t = 0;   // ship stays offshore, then heads home
+    s.at = s.path[s.i]; s.path = null; goHome(s); return;
+  }
+  if (s.state==='move'){ s.at = end; s.path = null; s.state = 'idle'; s.wait = 0; return; }
+  if (s.state==='hunt'){ s.at = end; s.path = null; s.retarget = 0; }
+}
+/* ============================== simulation step ============================== */
+function step(dt){
+  if (!G || G.over) return;
+  G.time += dt;
+  for (const t of G.towns){
+    if (!t.owner || !t.town) continue;
+    const f = G.F[t.owner], m = f.isBot ? f.P.income : 1, cap = TCAP[t.town];
+    if (t.g < cap) t.g = Math.min(cap, t.g + PROD[t.town]*dt*m);
+    f.gold += GOLD[t.town]*dt*m;
+  }
+  for (const t of G.bldTiles) if (t.bld==='factory' && t.owner){ const f=G.F[t.owner]; f.gold += FACTORY_GOLD*dt*(f.isBot?f.P.income:1); }
+  // scripted opening: Manzikert (always happens, whoever you play)
+  if (!G.seljukDone && G.time >= G.seljukAt){
+    G.seljukDone = true;
+    if (G.F[2].alive && G.F[BYZ].alive){
+      declareWar(2, BYZ, true);
+      if (BYZ===1){ banner('Alp Arslan declares war!', 'The Seljuks invade Anatolia. Their host marches on Manzikert.'); toast('Alp Arslan declares war! The Seljuks invade Anatolia.', 'red'); sfx.warn(); }
+      else { banner('Alp Arslan invades Byzantium', 'Far to the east, the Seljuk host marches on Manzikert. The world will not stay at peace.'); toast('The Seljuks have declared war on Byzantium.', ''); }
+      const ah = G.towns.find(t=>t.name==='Ahlat'), mz = G.towns.find(t=>t.name==='Manzikert');
+      if (ah && mz && ah.owner===2) launch(2, ah.i, mz.i, ah.g-4);
+    }
+  }
+  // Seljuk reinforcements from Khorasan (scripted, scaled by realm choice)
+  const wv = G.pk.waves;
+  if (wv && G.seljukDone && G.waveI < wv.length && G.time >= G.seljukAt + wv[G.waveI][0] && G.F[2].alive && G.F[BYZ].alive && G.war[2][BYZ]){
+    const n = wv[G.waveI++][1], ah = G.towns.find(t=>t.name==='Ahlat'), src = (ah && ah.owner===2) ? ah : G.F[2].capT;
+    src.g += n; bfsOut(src.i, 2, 80);
+    let tg=null, bd=1e9; for (const t of G.towns) if (t.owner===BYZ && t.town && dAt(t.i)>0 && dAt(t.i)<bd){ bd=dAt(t.i); tg=t; }
+    if (tg) launch(2, src.i, tg.i, n);
+    if (BYZ===1){ toast(`Seljuk reinforcements (${n}) march west from Khorasan!`, 'red'); sfx.warn(); }
+  }
+  for (const a of G.armies){ if (!a.dead) stepArmy(a, dt); if (G.over) return; }
+  // battles between armies of factions at war (sweep over x)
+  const A = []; for (const a of G.armies) if (!a.dead && !a.rail){ const p=armyPos(a); A.push([p.x,p.y,a]); }
+  A.sort((u,v)=>u[0]-v[0]);
+  for (let i=0;i<A.length;i++){ const [x1,y1,a]=A[i]; if (a.dead) continue;
+    for (let j=i+1;j<A.length && A[j][0]-x1<30;j++){ const [x2,y2,b]=A[j]; if (b.dead || !G.war[a.owner][b.owner]) continue;
+      if (Math.hypot(x2-x1,y2-y1)>=30) continue;
+      const m = Math.min(a.n,b.n); casualty(a.owner,m); casualty(b.owner,m);
+      if (a.n>b.n){ a.n-=b.n; b.dead=true; } else if (b.n>a.n){ b.n-=a.n; a.dead=true; } else { a.dead=b.dead=true; }
+      spawnFx((x1+x2)/2,(y1+y2)/2,'#ffd35c','-'+Math.round(m),m>=40); sfx.fight();
+      if (a.dead) break; } }
+  if (G.armies.some(a=>a.dead)) G.armies = G.armies.filter(a=>!a.dead);
+  stepShips(dt);
+  if (G.sel && G.sel.kind==='army' && G.sel.a.dead) G.sel = null;
+  if (G.sel && G.sel.kind==='tile' && G.T[G.sel.i].owner!==1) G.sel = null;
+  G.statT -= dt;
+  if (G.statT<=0){ G.statT = 0.5; countAll();
+    checkWin(); if (G.over) return; }
+  if (G.time - G.adjT > 20) computeAdj();
+  botStep(dt);
+}
+
+/* ============================== bot AI ============================== */
+function botStep(dt){
+  let thinks = 0;
+  for (const f of G.F){
+    if (!f || !f.isBot || !f.alive) continue;
+    const Q = f.botQ;
+    for (let k=Q.length-1;k>=0;k--){ const o=Q[k]; if (G.time>=o.at){ Q.splice(k,1);
+      const tile = G.T[o.from];
+      if (tile.owner===f.id){ const res = tile===f.capT ? Math.min(Math.floor(tile.g), f.P.reserve) : 0;
+        const n = Math.min(o.n, Math.floor(tile.g)-res); if (n>=1) launch(f.id,o.from,o.to,n); } } }
+    f.botT -= dt;
+    if (f.botT <= 0 && thinks < 2){ thinks++; f.botT = f.P.interval*(0.85+Math.random()*0.3); botThink(f); if (G.over) return; }
+  }
+}
+function botDiplo(f, myS){
+  const me = f.id, P = f.P; let wars = 0;
+  for (let b=1;b<=G.NF;b++){ if (!G.war[me][b] || !G.F[b].alive) continue; wars++;
+    const r = myS/Math.max(1,strength(b)), wt = warTime(me,b);
+    let want = wt > 60 && (r < 0.75 || (wt > 240 && r < 1.3));
+    if (me===2 && b===BYZ) want = (wt > 300 && r < 0.55) || (wt > 600 && r < 1.0);
+    if (!want || (f.propCD[b]||-999) > G.time-60) continue;
+    f.propCD[b] = G.time;
+    if (b===1){ if (G.time - f.lastProp > 120 && !G.popups.some(p=>p.from===me)){ f.lastProp = G.time; G.popups.push({from: me, at: G.time}); sfx.warn(); } }
+    else if (acceptsPeace(b, me)) makePeace(me, b);
+  }
+  if (G.time < 90 || wars >= 2 || Math.random() > P.warP) return;
+  if (me===2 && G.time < 240) return;                        // the sultan's eyes are on Rum first
+  let best = 0, bs = 0;
+  for (let b=1;b<=G.NF;b++){
+    if (b===me || G.war[me][b] || !G.F[b].alive || !G.adj[me][b] || inTruce(me,b)) continue;
+    const r = myS/Math.max(1,strength(b)); if (r < 1.4) continue;
+    const sc = r + Math.random()*0.5 + (b===1 && me!==9 ? 0.2 : 0);
+    if (sc > bs){ bs = sc; best = b; }
+  }
+  if (best===1){ let onMe=0; for (let x=2;x<=G.NF;x++) if (G.war[1][x] && x!==2) onMe++; if (G.time < G.pk.grace || Math.random() > G.pk.aggro || onMe >= G.pk.maxWarsOnYou) best = 0; }
+  if (best) declareWar(me, best);
+}
+function botThink(f){
+  const me = f.id, P = f.P, T = G.T, capMe = f.capT;
+  if (!capMe || capMe.owner!==me) return;
+  const mine = []; for (let i=0;i<T.length;i++){ const t=T[i]; if (t.owner===me && (t.g>=1 || t.town || t.bld)) mine.push(t); }
+  const myTowns = G.towns.filter(t => t.owner===me && t.town);
+  const incoming = new Map(), outQ = new Map(), byOwnerIn = new Map();
+  const addIn = (k,n) => incoming.set(k,(incoming.get(k)||0)+n);
+  for (const a of G.armies){ const d=armyDest(a); if (a.owner===me) addIn(d, a.n); const kk=a.owner+':'+d; byOwnerIn.set(kk,(byOwnerIn.get(kk)||0)+a.n); }
+  for (const o of f.botQ){ addIn(o.to, o.n); outQ.set(o.from,(outQ.get(o.from)||0)+o.n); }
+  const enemyTowns = G.towns.filter(t => t.owner && t.owner!==me && G.war[me][t.owner]);
+  const atWarAny = G.warMask[me] !== 0;
+  let danger = 0;
+  for (const a of G.armies) if (a.owner!==me && G.war[me][a.owner]){ const nx = T[a.rail ? a.hops[a.k+1] : a.path[Math.min(a.i+1,a.path.length-1)]]; if (cubeDist(nx, capMe)<=12) danger += a.n; }
+  for (const t of enemyTowns) if (cubeDist(t, capMe)<=7) danger += t.g*0.8;
+  const reserve = t => t===capMe ? Math.min(Math.floor(t.g), Math.min(P.reserve + danger, P.capMax)) : (t.town ? 3 : 0);
+  const avail = t => Math.floor(t.g) - reserve(t) - (outQ.get(t.i)||0);
+  const sources = () => mine.filter(t => t.owner===me && avail(t)>=3);
+
+  // 1. defence
+  const threats = new Map();
+  for (const a of G.armies){ if (a.owner===me) continue;
+    const d = T[armyDest(a)]; if (d.owner!==me) continue;
+    const eta = armyRemaining(a)/(a.rail?RAIL_SPEED:speedFor(a.n)), th = threats.get(d.i) || {n:0, eta:1e9}; th.n += a.n; th.eta = Math.min(th.eta, eta); threats.set(d.i, th); }
+  for (const s of G.ships) if (s.state==='transport' && s.owner!==me && T[s.landAt].owner===me){ const th = threats.get(s.landAt) || {n:0, eta:20}; th.n += s.n; threats.set(s.landAt, th); }
+  for (const [ti, th] of threats){
+    const d = T[ti], cap = TCAP[d.town]||0;
+    const proj = (d.bld==='fort'?FORT_DEF:1)*d.g + (d.town && d.g<cap ? Math.min(cap-d.g, PROD[d.town]*P.income*th.eta) : 0) + (incoming.get(ti)||0) - (outQ.get(ti)||0);
+    const need = Math.ceil(th.n*1.1 + 2 - proj); if (need<=0) continue;
+    if (!d.town && d!==capMe && th.n < 15) continue;
+    bfsOut(ti, me, 26);
+    const src = sources().filter(s => s!==d && dAt(s.i)>0).sort((a,b)=>dAt(a.i)-dAt(b.i));
+    const plan = []; let got = 0;
+    for (const s of src){ if (got>=need) break; const m = Math.min(avail(s), need-got); if (m<1) continue;
+      if (dAt(s.i)/speedFor(m) < th.eta-0.5 || railOK(me, s, d)){ plan.push([s,m]); got += m; } }
+    if (got >= need*0.7 || (d===capMe && got>0)){ for (const [s,m] of plan){ if (launch(me,s.i,ti,m)) addIn(ti,m); } }
+    else if ((d.town===1||d.town===2) && th.eta<=10 && th.n >= Math.floor(d.g)*1.5+5 && G.time-(f.lastRaze||-99) > 60 && G.time-(d.since||0) > 45){ doDemolish(me, d); f.lastRaze = G.time; }
+  }
+
+  // 2. diplomacy
+  botDiplo(f, strength(me));
+  // 3. economy
+  botBuild(f, mine, myTowns, enemyTowns, threats, danger);
+  // 4. rail: shuttle troops to the station nearest the front
+  const stations = G.bldTiles.filter(t => t.bld==='station' && t.owner===me);
+  if (atWarAny && stations.length>=2 && enemyTowns.length){
+    const fd = s => { let m=1e9; for (const e of enemyTowns){ const d=cubeDist(s,e); if (d<m) m=d; } return m; };
+    const front = stations.reduce((a,b)=> fd(a)<=fd(b)?a:b);
+    for (const s of stations) if (s!==front && avail(s)>=12 && railOK(me,s,front) && cubeDist(s,front)>6) launch(me, s.i, front.i, avail(s));
+    const hub = stations.filter(s => s!==front && cubeDist(s,capMe)<=3)[0];
+    if (hub && avail(capMe)>=20 && danger < 20) launch(me, capMe.i, hub.i, avail(capMe));
+  }
+  // 5. naval landings
+  for (const p of G.bldTiles){
+    if (p.bld!=='port' || p.owner!==me || avail(p)<8 || !dockedShips(p,'war').length) continue;
+    let tg=null, bd=1e9;
+    for (const t of G.towns){ if (t.owner===me || !t.coast || !(t.owner===0 || G.war[me][t.owner])) continue;
+      const d = cubeDist(t,p); if (d>28 || d>=bd) continue;
+      if (t.land===p.land && d<10) continue;
+      const need = t.g*(t.bld==='fort'?FORT_DEF:1)*1.2+3; if (need > Math.min(SHIP_CAP, avail(p))) continue;
+      tg = t; bd = d; }
+    if (tg){ seaTransport(me, p.i, tg.i, Math.min(SHIP_CAP, avail(p))); break; }
+  }
+  // 6. attacks / expansion
+  const cands = [];
+  for (const t of G.towns){ if (!t.town || t.owner===me) continue; if (t.owner!==0 && !G.war[me][t.owner]) continue;
+    let md = 1e9; for (const m of myTowns){ const d=cubeDist(m,t); if (d<md) md=d; }
+    if (md > P.range) continue; cands.push([md,t]); }
+  cands.sort((a,b)=>a[0]-b[0]);
+  const targets = cands.slice(0,14).map(c=>c[1]);
+  let made = 0;
+  for (let pass=0; pass<P.plans; pass++){
+    const srcs = sources(); if (!srcs.length) break;
+    let best = null;
+    for (const tg of targets){
+      if (tg.owner===me) continue;
+      if (bfsOut(tg.i, me, P.range) < 2) continue;
+      const inc = incoming.get(tg.i)||0, bIn = tg.owner? (byOwnerIn.get(tg.owner+':'+tg.i)||0) : 0, cap = TCAP[tg.town];
+      const ss = srcs.filter(s => dAt(s.i)>0).sort((a,b)=>dAt(a.i)-dAt(b.i));
+      if (!ss.length) continue;
+      const fm = tg.bld==='fort' ? FORT_DEF : 1;
+      const est = eta => (tg.g + bIn + (tg.owner && tg.g<cap ? Math.min(cap-tg.g, PROD[tg.town]*eta) : 0))*fm;
+      let need = Math.ceil(est(dAt(ss[0].i)/speedFor(10))*P.margin + 3 - inc); if (need<=0) continue;
+      const alloc = []; let got = 0, etaMax = 0;
+      for (const s of ss){ if (alloc.length>=(tg.town===3?9:5)) break;
+        const m = Math.min(avail(s), need-got); if (m<1) continue;
+        const eta = dAt(s.i)/(speedFor(m)*0.85);
+        alloc.push([s,m,eta]); got += m; etaMax = Math.max(etaMax, eta);
+        need = Math.ceil(est(etaMax)*P.margin + 3 - inc);
+        if (got>=need) break; }
+      if (got < need) continue;
+      let value = (tg.town===3?14: tg.town===2?4:2) * (tg.owner? 1.4:1) * (tg.owner && tg.town!==3 && danger>60 ? 0.6 : 1);
+      if (me===2 && tg.owner===BYZ) value *= 1.6;
+      let score = value / ((etaMax+8) * Math.sqrt(need+8));
+      score *= 1 + (Math.random()-.5)*2*P.noise;
+      if (!best || score>best.score) best = {score, tg, alloc, etaMax};
+    }
+    if (!best) break;
+    for (const [s,m,eta] of best.alloc){
+      const delay = best.etaMax - eta;
+      if (delay < 0.6){ if (launch(me,s.i,best.tg.i,m)) addIn(best.tg.i,m); }
+      else { f.botQ.push({at: G.time+delay, from: s.i, to: best.tg.i, n: m}); outQ.set(s.i,(outQ.get(s.i)||0)+m); addIn(best.tg.i,m); }
+    }
+    made++;
+  }
+  // 7. consolidate idle stacks toward the front
+  if (!made && enemyTowns.length && myTowns.length){
+    let stage=null, sd=1e9;
+    for (const m of myTowns){ for (const e of enemyTowns){ const d=cubeDist(m,e); if (d<sd){ sd=d; stage=m; } } }
+    if (stage) for (const s of sources()){
+      if (s===stage || avail(s) < 25 || cubeDist(s,stage) <= 4) continue;
+      if (s===capMe && danger>40) continue;
+      launch(me, s.i, stage.i, avail(s)*0.8);
+    }
+  }
+}
+function botBuild(f, mine, myTowns, enemyTowns, threats, danger){
+  const me = f.id, P = f.P, capMe = f.capT, atWar = G.warMask[me]!==0;
+  const has = k => countKind(me, k), nt = myTowns.length, rich = f.gold > 700;
+  const maxTowns = P.maxTowns + Math.floor(nt/5), maxFac = P.maxFac + Math.floor(nt/8), maxFort = P.maxFort + Math.floor(nt/6) + (rich?4:0);
+  const free = t => t.owner===me && t.t===0 && !t.ford && !t.town && !t.bld;
+  const nearEnemy = t => { let m=99; for (const e of enemyTowns){ const d=cubeDist(e,t); if (d<m) m=d; } return m; };
+  const freeNear = (c, r, pref) => { let best=null, bs=-1e9; markV++;
+    let h=0, tl=0; QBUF[tl++]=c.i; MARK[c.i]=markV; DIST[c.i]=0;
+    while (h<tl){ const i=QBUF[h++]; const t=G.T[i]; if (free(t)){ const s=pref(t)+Math.random(); if (s>bs){ bs=s; best=t; } }
+      if (DIST[i]>=r) continue; for (const n of t.nk) if (n>=0 && MARK[n]!==markV && G.T[n].owner===me){ MARK[n]=markV; DIST[n]=DIST[i]+1; QBUF[tl++]=n; } }
+    return best; };
+  for (let k=0;k<(rich?4:2);k++){
+    const opts = [];
+    if ((atWar || rich) && has('fort') < maxFort){
+      for (const t of myTowns){ const ne = atWar ? nearEnemy(t) : (t.nk.some(n=>n>=0 && G.T[n].owner && G.T[n].owner!==me) ? 0 : 99); if (ne>8 && !threats.has(t.i)) continue;
+        if (G.fortCover[t.i] & (1<<me)) continue;
+        const s = freeNear(t, 1, x => -nearEnemy(x)); if (s){ opts.push(['fort', s, 3.2 + (t.town>=2?0.5:0)]); break; } } }
+    if (has('factory') < maxFac && danger < 30){ const s = freeNear(capMe, 5, x => -cubeDist(x,capMe)*0.2); if (s) opts.push(['factory', s, atWar?2:3]); }
+    if (f.built.town < maxTowns && danger < P.reserve*3){
+      let site=null, bs=-1e9;
+      for (let s=0; s<120 && myTowns.length; s++){
+        let x = myTowns[(Math.random()*myTowns.length)|0]; const steps = 3+((Math.random()*5)|0);
+        for (let j=0;j<steps;j++){ const n = x.nk[(Math.random()*6)|0]; if (n>=0) x = G.T[n]; }
+        if (!free(x) || (x.razedAt && G.time-x.razedAt<150)) continue;
+        let ed=20, ownD=20; for (const y of G.towns){ const d=cubeDist(x,y); if (d<ownD) ownD=d; if (y.owner && y.owner!==me && d<ed) ed=d; }
+        if (ed<6) continue; const sc = Math.min(ed,14) - cubeDist(x,capMe)*0.08 + Math.min(ownD,4)*0.35 + Math.random()*2.5; if (sc>bs){ bs=sc; site=x; } }
+      if (site) opts.push(['town', site, 2]); }
+    const ports = G.bldTiles.filter(t=>t.bld==='port' && t.owner===me);
+    if (ports.length < 2 + Math.floor(nt/10)){ const c = myTowns.find(t => t.coast && !t.bld); if (c) opts.push(['port', c, ports.length?1.4:2.2]); }
+    if (ports.length){
+      const tr = has('trade'); if (tr < Math.min(ports.length*3, 4 + Math.floor(nt/6))){ const p = ports.find(p=>G.ships.filter(s=>s.home===p.i&&s.kind==='trade').length<3); if (p) opts.push(['trade', p, 2.6 - tr*0.25]); }
+      const wsN = has('war'); if (atWar && wsN < Math.min(ports.length, 2 + Math.floor(nt/15))){ opts.push(['war', ports[wsN % ports.length], 2.2]); }
+    }
+    const st = has('station');
+    if (myTowns.length>=6 && st < (P===DIFFS.easy?2:3) + Math.floor(nt/12)){
+      const mySt = G.bldTiles.filter(t=>t.bld==='station' && t.owner===me);
+      let s = null;
+      if (st===0) s = freeNear(capMe, 2, x=>0);
+      else { let far=null, fs=-1e9;
+        for (const t of myTowns){ let md=1e9; for (const x of mySt) md = Math.min(md, cubeDist(t,x)); if (md<12 || md>RAIL_MAX-3) continue;
+          const sc = (atWar ? -nearEnemy(t) : cubeDist(t,capMe)) + Math.random()*3; if (sc>fs){ fs=sc; far=t; } }
+        if (far) s = freeNear(far, 2, x=>-nearEnemy(x)*0.1); }
+      if (s) opts.push(['station', s, atWar?2.4:1.3]); }
+    if (!opts.length) return;
+    opts.sort((a,b)=>b[2]-a[2]);
+    let done = false;
+    for (const [kind, tile] of opts){ const c = costOf(me, kind); if (f.gold >= c + (rich?0:P.buf)){ done = doBuild(me, tile, kind); break; } if (opts[0][2] - 1 > 0) break; }
+    if (!done) return;
+  }
+}
+/* ============================== colours ============================== */
+const hexRGB = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const rgbS = (c) => `rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+const mixC = (a,b,k) => [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k, a[2]+(b[2]-a[2])*k];
+const BIO_RGB = [[96,124,70],[62,98,58],[160,156,98],[214,190,136]], MOUNT_RGB = [124,122,128], SEA_RGB = [24,64,104], COAST_RGB = [36,92,138], RIVER_RGB = [70,140,200];
+let FCOL, FLIGHT, FDARK;
+function setColors(){ FCOL = FACTIONS.map(f => f ? hexRGB(f.col) : null);
+  FLIGHT = FACTIONS.map(f => f ? rgbS(mixC(hexRGB(f.col),[255,255,255],0.35)) : '#ece2c4');
+  FDARK = FACTIONS.map(f => f ? rgbS(mixC(hexRGB(f.col),[0,0,0],0.45)) : '#333'); }
+setColors();
+function tileBase(t){
+  const v = ((t.h*4)|0) - 1.5;                         // 4 quantised shades keep the colour count small
+  if (t.t===1){ const c = t.nk.some(n=>n>=0 && G.T[n].t!==1) ? COAST_RGB : SEA_RGB; return mixC(c, [0,0,0], v*0.02); }
+  const b = t.t===2 ? MOUNT_RGB : BIO_RGB[t.biome];
+  return mixC(b, v>0?[255,255,255]:[0,0,0], Math.abs(v)*0.035);
+}
+function tileFill(t){
+  let c = t.base || (t.base = tileBase(t));
+  if (t.t!==1 && t.owner) c = mixC(c, FCOL[t.owner], t.t===2 ? 0.35 : 0.52);
+  if (t.ford) c = mixC(c, RIVER_RGB, 0.45);
+  t.fill = rgbS(c);
+  t.ovFill = t.river && t.t===0 ? rgbS(mixC(c, RIVER_RGB, 0.45)) : t.fill;
+}
+const COSA = [], SINA = []; for (let k=0;k<6;k++){ const a=(60*k-30)*Math.PI/180; COSA.push(Math.cos(a)); SINA.push(Math.sin(a)); }
+
+/* ============================== overview cache ============================== */
+const OVS = 0.25; let OV = null, ovx = null, miniBase = null, mbx = null;
+function hexOn(c, x, y, s){ c.moveTo(x+s*COSA[0], y+s*SINA[0]); for (let k=1;k<6;k++) c.lineTo(x+s*COSA[k], y+s*SINA[k]); c.closePath(); }
+function ovTileFill(t){ ovx.fillStyle = t.ovFill; ovx.beginPath(); hexOn(ovx, t.x*OVS, t.y*OVS, S*OVS+0.45); ovx.fill();
+  if (t.t===2){ const x=t.x*OVS, y=t.y*OVS; ovx.fillStyle='rgba(235,235,240,.55)'; ovx.beginPath(); ovx.moveTo(x-5,y+3.5); ovx.lineTo(x,y-5); ovx.lineTo(x+5,y+3.5); ovx.closePath(); ovx.fill(); } }
+function bordersOn(c, t, x, y, s, lw){
+  if (!t.owner || t.t===1) return false; let any=false;
+  for (let k=0;k<6;k++){ const n=t.nk[k]; const o = n>=0 ? G.T[n] : null; if (o && o.owner===t.owner) continue; if (o && o.t===1 && !o.owner) { /* coast */ }
+    const k2=(k+1)%6, si=s-lw*0.6; c.moveTo(x+si*COSA[k], y+si*SINA[k]); c.lineTo(x+si*COSA[k2], y+si*SINA[k2]); any=true; }
+  return any;
+}
+function ovTileBorder(t){ if (!t.owner || t.t===1) return; ovx.beginPath(); if (bordersOn(ovx, t, t.x*OVS, t.y*OVS, S*OVS, 2.2)){ ovx.strokeStyle = FLIGHT[t.owner]; ovx.lineWidth = 2.2; ovx.stroke(); } }
+function rebuildOV(){
+  if (!OV){ OV = document.createElement('canvas'); OV.width = Math.ceil(WORLD_W*OVS)+12; OV.height = Math.ceil(WORLD_H*OVS)+12; ovx = OV.getContext('2d'); }
+  ovx.fillStyle = rgbS(SEA_RGB); ovx.fillRect(0,0,OV.width,OV.height);
+  for (const t of G.T) tileFill(t);
+  for (const t of G.T) ovTileFill(t);
+  ovx.lineJoin='round';
+  for (const t of G.T) ovTileBorder(t);
+  G.dirty.clear(); G.fullDirty = false; miniDirtyT = 0;
+}
+function flushDirty(){
+  if (G.fullDirty){ rebuildOV(); return; }
+  if (!G.dirty.size) return;
+  const R = new Set(); for (const i of G.dirty){ R.add(i); for (const n of G.T[i].nk) if (n>=0) R.add(n); }
+  G.dirty.clear();
+  for (const i of R){ const t=G.T[i]; tileFill(t); ovTileFill(t); }
+  for (const i of R) ovTileBorder(G.T[i]);
+}
+
+/* ============================== camera ============================== */
+function resize(){ DPR = Math.min(2, window.devicePixelRatio||1); VW = innerWidth; VH = innerHeight; cv.width = VW*DPR; cv.height = VH*DPR; }
+addEventListener('resize', resize);
+const s2w = (sx,sy) => ({x: (sx-VW/2)/cam.z + cam.x, y: (sy-VH/2)/cam.z + cam.y});
+const w2sx = x => (x-cam.x)*cam.z + VW/2, w2sy = y => (y-cam.y)*cam.z + VH/2;
+const fitZoom = () => Math.min((VW-30)/WORLD_W, (VH-150)/WORLD_H);
+const minZoom = () => fitZoom()*0.9, MAX_ZOOM = 2.2, DETAIL_Z = 0.42;
+function setZoom(z, sx=VW/2, sy=VH/2){ const b = s2w(sx,sy); cam.z = clamp(z, minZoom(), MAX_ZOOM); const a = s2w(sx,sy); cam.x += b.x-a.x; cam.y += b.y-a.y; clampCam(); }
+function clampCam(){ cam.x = clamp(cam.x, 0, WORLD_W); cam.y = clamp(cam.y, 0, WORLD_H); }
+function camHome(z){ const c = G.F[1].capT; cam.x = c.x; cam.y = c.y; cam.z = z || Math.max(cam.z, 0.5); clampCam(); }
+function fitMap(){ cam.x = WORLD_W/2; cam.y = WORLD_H/2 + 20; cam.z = fitZoom(); }
+function lookAt(name, z){ const t = G.towns.find(x=>x.name===name); if (t){ cam.x=t.x; cam.y=t.y; } if (z) cam.z=z; clampCam(); }
+
+/* ============================== icons (screen space) ============================== */
+function outlineText(txt, x, y, size, fill, weight=800){
+  ctx.font = `${weight} ${size}px system-ui,-apple-system,Segoe UI,Arial,sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.lineWidth = Math.max(2.5,size*0.3); ctx.strokeStyle='rgba(4,6,14,.88)'; ctx.lineJoin='round'; ctx.strokeText(txt,x,y);
+  ctx.fillStyle = fill; ctx.fillText(txt,x,y);
+}
+function iconTown(x, y, u, col){
+  ctx.fillStyle = col; ctx.strokeStyle='rgba(8,8,16,.9)'; ctx.lineWidth=Math.max(1,u*0.12);
+  ctx.beginPath(); ctx.moveTo(x-u*.7,y+u*.6); ctx.lineTo(x-u*.7,y-u*.1); ctx.lineTo(x,y-u*.75); ctx.lineTo(x+u*.7,y-u*.1); ctx.lineTo(x+u*.7,y+u*.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function iconCity(x, y, u, col){
+  ctx.fillStyle = col; ctx.strokeStyle='rgba(8,8,16,.9)'; ctx.lineWidth=Math.max(1,u*0.11);
+  ctx.beginPath(); ctx.rect(x-u, y-u*.2, u*2, u*.85);
+  for (const dx of [-u, -u*.2, u*.6]){ ctx.rect(x+dx-u*0.01, y-u*.85, u*.42, u*.7); }
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle='rgba(20,20,30,.75)'; ctx.fillRect(x-u*.15, y+u*.2, u*.3, u*.45);
+}
+function iconCapital(x, y, u, col, tm){
+  ctx.save(); ctx.strokeStyle='#ffd35c'; ctx.lineWidth=Math.max(1.5,u*.16); ctx.shadowColor='#ffd35c'; ctx.shadowBlur=u*0.8;
+  ctx.beginPath(); ctx.arc(x, y, u*1.55+Math.sin(tm*2)*u*.06, 0, 6.2832); ctx.stroke(); ctx.restore();
+  iconCity(x, y+u*.15, u*0.95, col);
+  ctx.fillStyle='#ffd35c'; ctx.strokeStyle='rgba(8,8,16,.9)'; ctx.lineWidth=Math.max(1,u*.1);
+  ctx.beginPath(); const cy=y-u*1.05; ctx.moveTo(x-u*.6,cy+u*.3); ctx.lineTo(x-u*.6,cy-u*.15); ctx.lineTo(x-u*.3,cy+u*.08); ctx.lineTo(x,cy-u*.35); ctx.lineTo(x+u*.3,cy+u*.08); ctx.lineTo(x+u*.6,cy-u*.15); ctx.lineTo(x+u*.6,cy+u*.3); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function iconFort(x, y, u, col){
+  ctx.fillStyle='#9aa0aa'; ctx.strokeStyle=col; ctx.lineWidth=Math.max(1.2,u*.16);
+  ctx.beginPath(); ctx.moveTo(x-u*.75,y-u*.7); for (let i=0;i<4;i++){ const xx=x-u*.75+i*u*.5; ctx.lineTo(xx,y-u*.95); ctx.lineTo(xx+u*.25,y-u*.95); ctx.lineTo(xx+u*.25,y-u*.7); ctx.lineTo(xx+u*.5,y-u*.7); }
+  ctx.lineTo(x+u*.75,y-u*.7); ctx.lineTo(x+u*.75,y); ctx.quadraticCurveTo(x+u*.7,y+u*.65,x,y+u*.95); ctx.quadraticCurveTo(x-u*.7,y+u*.65,x-u*.75,y); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#3b3f48'; ctx.fillRect(x-u*.12,y-u*.2,u*.24,u*.55);
+}
+function iconFactory(x, y, u, col, tm){
+  ctx.fillStyle='#b9a27a'; ctx.strokeStyle='rgba(8,8,16,.9)'; ctx.lineWidth=Math.max(1,u*.11);
+  ctx.beginPath(); ctx.moveTo(x-u*.85,y+u*.6); ctx.lineTo(x-u*.85,y-u*.1); ctx.lineTo(x-u*.4,y-u*.45); ctx.lineTo(x-u*.4,y-u*.1); ctx.lineTo(x+u*.05,y-u*.45); ctx.lineTo(x+u*.05,y-u*.1);
+  ctx.lineTo(x+u*.35,y-u*.1); ctx.lineTo(x+u*.35,y-u*.95); ctx.lineTo(x+u*.65,y-u*.95); ctx.lineTo(x+u*.65,y-u*.1); ctx.lineTo(x+u*.85,y-u*.1); ctx.lineTo(x+u*.85,y+u*.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=col; ctx.fillRect(x-u*.7,y+u*.1,u*1.4,u*.2);
+  ctx.fillStyle='rgba(220,220,220,.55)'; const p=(tm*0.7)%1; ctx.beginPath(); ctx.arc(x+u*.5+p*u*.3, y-u*1.1-p*u*.6, u*(.15+p*.2), 0, 6.3); ctx.fill();
+}
+function iconStation(x, y, u, col){
+  ctx.fillStyle='#1d2433'; ctx.strokeStyle='#ffd35c'; ctx.lineWidth=Math.max(1.2,u*.14);
+  ctx.beginPath(); ctx.roundRect(x-u*.8, y-u*.8, u*1.6, u*1.6, u*.35); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=col; ctx.beginPath(); ctx.roundRect(x-u*.45, y-u*.55, u*.9, u*.75, u*.2); ctx.fill();
+  ctx.fillStyle='#1d2433'; ctx.fillRect(x-u*.32, y-u*.42, u*.64, u*.25);
+  ctx.strokeStyle='#ffd35c'; ctx.lineWidth=Math.max(1,u*.1); ctx.beginPath(); ctx.moveTo(x-u*.4,y+u*.62); ctx.lineTo(x-u*.2,y+u*.25); ctx.moveTo(x+u*.4,y+u*.62); ctx.lineTo(x+u*.2,y+u*.25); ctx.stroke();
+}
+function iconPort(x, y, u, col){
+  ctx.strokeStyle='rgba(8,8,16,.9)'; ctx.lineWidth=Math.max(2.4,u*.32); ctx.lineCap='round';
+  const draw = () => { ctx.beginPath(); ctx.moveTo(x,y-u*.55); ctx.lineTo(x,y+u*.7); ctx.moveTo(x-u*.4,y-u*.25); ctx.lineTo(x+u*.4,y-u*.25);
+    ctx.moveTo(x-u*.65,y+u*.2); ctx.quadraticCurveTo(x-u*.55,y+u*.75,x,y+u*.72); ctx.quadraticCurveTo(x+u*.55,y+u*.75,x+u*.65,y+u*.2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x,y-u*.72,u*.17,0,6.3); ctx.stroke(); };
+  draw(); ctx.strokeStyle='#cfe7ff'; ctx.lineWidth=Math.max(1.2,u*.14); draw(); ctx.lineCap='butt';
+}
+function iconShip(x, y, u, ang, col, war, sel){
+  ctx.save(); ctx.translate(x,y);
+  const fl = Math.cos(ang) < 0 ? -1 : 1; ctx.scale(fl,1);
+  ctx.fillStyle = war ? '#2a2f3a' : '#8a5a2b'; ctx.strokeStyle = sel ? '#ffd35c' : 'rgba(255,255,255,.85)'; ctx.lineWidth = sel?2.5:1.2;
+  ctx.beginPath(); ctx.moveTo(-u, -u*.05); ctx.lineTo(u*1.05, -u*.05); ctx.lineTo(u*.65, u*.45); ctx.lineTo(-u*.7, u*.45); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle='#222'; ctx.lineWidth=Math.max(1,u*.1); ctx.beginPath(); ctx.moveTo(0,-u*.05); ctx.lineTo(0,-u*1.2); ctx.stroke();
+  ctx.fillStyle = war ? col : '#f3ecd9'; ctx.strokeStyle = war ? 'rgba(0,0,0,.6)' : col; ctx.lineWidth = Math.max(1,u*.14);
+  ctx.beginPath(); ctx.moveTo(u*.08,-u*1.1); ctx.quadraticCurveTo(u*.85,-u*.6,u*.08,-u*.15); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (war){ ctx.fillStyle='#ffd35c'; ctx.fillRect(-u*.05,-u*1.38,u*.5,u*.22); }
+  ctx.restore();
+}
+function drawTownIcon(t, sx, sy, u, tm){
+  const col = t.owner ? FACTIONS[t.owner].col : '#e9dfc4';
+  if (t.town===3) iconCapital(sx, sy, u*1.15, col, tm); else if (t.town===2) iconCity(sx, sy, u*0.95, col); else iconTown(sx, sy, u*0.8, col);
+}
+function drawBld(t, sx, sy, u, tm){
+  const col = t.owner ? FACTIONS[t.owner].col : '#aaa';
+  if (t.bld==='fort') iconFort(sx, sy, u, col);
+  else if (t.bld==='factory') iconFactory(sx, sy, u, col, tm);
+  else if (t.bld==='station') iconStation(sx, sy, u*0.9, col);
+  else if (t.bld==='port') iconPort(t.town ? sx+u*1.25 : sx, t.town ? sy+u*0.75 : sy, u*(t.town?0.62:0.85), col);
+}
+const armyRadius = n => 8 + Math.min(10, Math.sqrt(n)*0.8);
+
+/* ============================== render ============================== */
+let miniDirtyT = 0, hoverTile = -1, hoverArmy = null, hoverShip = null, preview = null, previewKey = '';
+let lastFrameMs = 0;
+function render(tm, dtReal){
+  const t0 = performance.now();
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle = rgbS(SEA_RGB); ctx.fillRect(0,0,VW,VH);
+  if (!G) return;
+  flushDirty();
+  const z = cam.z, x0 = cam.x - VW/2/z, y0 = cam.y - VH/2/z, x1 = cam.x + VW/2/z, y1 = cam.y + VH/2/z;
+  const detail = z >= DETAIL_Z;
+  ctx.imageSmoothingEnabled = true;
+  if (!detail){
+    // whole-map view: blit the cached overview
+    const sx = Math.max(0, x0*OVS), sy = Math.max(0, y0*OVS), sw = Math.min(OV.width, x1*OVS) - sx, sh = Math.min(OV.height, y1*OVS) - sy;
+    if (sw>0 && sh>0) ctx.drawImage(OV, sx, sy, sw, sh, w2sx(sx/OVS), w2sy(sy/OVS), sw/OVS*z, sh/OVS*z);
+  } else {
+    ctx.setTransform(DPR*z,0,0,DPR*z, DPR*(VW/2 - cam.x*z), DPR*(VH/2 - cam.y*z));
+    const r0 = Math.max(0, Math.floor(y0/(1.5*S))-1), r1 = Math.min(GH-1, Math.ceil(y1/(1.5*S))+1);
+    const c0 = Math.max(0, Math.floor(x0/(S*SQ3))-1), c1 = Math.min(GW-1, Math.ceil(x1/(S*SQ3))+1);
+    const groups = new Map();
+    for (let r=r0;r<=r1;r++) for (let c=c0;c<=c1;c++){ const t = G.T[r*GW+c]; let g = groups.get(t.fill); if (!g){ g=[]; groups.set(t.fill,g); } g.push(t); }
+    for (const [col, arr] of groups){ ctx.fillStyle = col; ctx.beginPath(); for (const t of arr) hexOn(ctx, t.x, t.y, S+0.6); ctx.fill(); }
+    // mountains, forests, dunes
+    ctx.beginPath();
+    for (let r=r0;r<=r1;r++) for (let c=c0;c<=c1;c++){ const t = G.T[r*GW+c]; if (t.t!==2) continue;
+      ctx.moveTo(t.x-20,t.y+12); ctx.lineTo(t.x-4,t.y-16); ctx.lineTo(t.x+4,t.y-4); ctx.lineTo(t.x+9,t.y-11); ctx.lineTo(t.x+22,t.y+12); ctx.closePath(); }
+    ctx.fillStyle='rgba(60,58,66,.55)'; ctx.fill();
+    ctx.beginPath(); for (let r=r0;r<=r1;r++) for (let c=c0;c<=c1;c++){ const t = G.T[r*GW+c]; if (t.t!==2) continue; ctx.moveTo(t.x-9,t.y-3); ctx.lineTo(t.x-4,t.y-16); ctx.lineTo(t.x+1,t.y-7); ctx.closePath(); }
+    ctx.fillStyle='rgba(245,245,250,.8)'; ctx.fill();
+    if (z > 0.6){ ctx.beginPath();
+      for (let r=r0;r<=r1;r++) for (let c=c0;c<=c1;c++){ const t = G.T[r*GW+c]; if (t.t!==0 || t.biome!==1 || t.town || t.bld) continue; const ox=(t.h-.5)*14;
+        ctx.moveTo(t.x+ox-8,t.y+8); ctx.lineTo(t.x+ox-2,t.y-6); ctx.lineTo(t.x+ox+4,t.y+8); ctx.closePath(); ctx.moveTo(t.x+ox+6,t.y+12); ctx.lineTo(t.x+ox+11,t.y+1); ctx.lineTo(t.x+ox+16,t.y+12); ctx.closePath(); }
+      ctx.fillStyle='rgba(20,50,25,.45)'; ctx.fill(); }
+    // rivers
+    ctx.strokeStyle = rgbS(RIVER_RGB); ctx.lineWidth = 7; ctx.lineJoin='round'; ctx.lineCap='round';
+    for (const rp of G.riverPaths){ const w=rp.wp; ctx.beginPath(); ctx.moveTo(w[0],w[1]); for (let k=2;k<w.length;k+=2) ctx.lineTo(w[k],w[k+1]); ctx.stroke(); }
+    // borders
+    const bp = new Map();
+    for (let r=r0;r<=r1;r++) for (let c=c0;c<=c1;c++){ const t = G.T[r*GW+c]; if (!t.owner || t.t===1) continue;
+      let p = bp.get(t.owner); if (!p){ p = new Path2D(); bp.set(t.owner,p); } bordersOn(p, t, t.x, t.y, S, 4); }
+    ctx.lineWidth = 4; for (const [o,p] of bp){ if (o===1){ ctx.lineWidth=9; ctx.strokeStyle='rgba(255,255,255,.28)'; ctx.stroke(p); ctx.lineWidth=4; } ctx.strokeStyle = FLIGHT[o]; ctx.stroke(p); }
+    // fords
+    for (let r=r0;r<=r1;r++) for (let c=c0;c<=c1;c++){ const t = G.T[r*GW+c]; if (!t.ford) continue;
+      ctx.setLineDash([6,6]); ctx.strokeStyle='rgba(240,230,190,.8)'; ctx.lineWidth=3; ctx.beginPath(); hexOn(ctx, t.x, t.y, S*0.7); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  const sel = G.sel, selT = sel && sel.kind==='tile' ? G.T[sel.i] : null;
+  // fort slow zones (selected fort, hovered fort, or fort placement)
+  const zoneOf = []; if (selT && selT.bld==='fort') zoneOf.push(selT); if (hoverTile>=0 && G.T[hoverTile].bld==='fort') zoneOf.push(G.T[hoverTile]);
+  if (G.mode==='fort' && hoverTile>=0) zoneOf.push(G.T[hoverTile]);
+  for (const f of zoneOf){ ctx.beginPath();
+    for (let dq=-FORT_R; dq<=FORT_R; dq++) for (let dr=Math.max(-FORT_R,-dq-FORT_R); dr<=Math.min(FORT_R,-dq+FORT_R); dr++){ const i = axialToIdx(f.q+dq, f.r+dr); if (i<0) continue; const t=G.T[i]; hexOn(ctx, w2sx(t.x), w2sy(t.y), S*z*0.97); }
+    ctx.fillStyle='rgba(255,90,60,.16)'; ctx.fill(); ctx.strokeStyle='rgba(255,120,80,.6)'; ctx.lineWidth=1.2; ctx.stroke(); }
+  // rail lines
+  ctx.lineCap='round';
+  for (const L of G.railLines){ const ax=w2sx(L.a.x), ay=w2sy(L.a.y), bx=w2sx(L.b.x), by=w2sy(L.b.y);
+    ctx.strokeStyle='rgba(10,10,16,.6)'; ctx.lineWidth=Math.max(2, 9*z); ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+    ctx.setLineDash([Math.max(3,10*z), Math.max(3,8*z)]); ctx.strokeStyle = L.owner===1 ? '#ffd35c' : FLIGHT[L.owner]; ctx.lineWidth=Math.max(1, 4*z); ctx.stroke(); ctx.setLineDash([]); }
+  // selection + preview
+  if (selT){ ctx.beginPath(); hexOn(ctx, w2sx(selT.x), w2sy(selT.y), S*z); ctx.strokeStyle='#ffd35c'; ctx.lineWidth=3; ctx.stroke(); }
+  if (preview && preview.path){ ctx.beginPath(); const p=preview.path; ctx.moveTo(w2sx(G.T[p[0]].x), w2sy(G.T[p[0]].y)); for (const i of p) ctx.lineTo(w2sx(G.T[i].x), w2sy(G.T[i].y));
+    ctx.setLineDash(preview.rail?[10,6]:[6,6]); ctx.strokeStyle = preview.rail ? '#ffd35c' : preview.sea ? '#9fd8ff' : 'rgba(255,255,255,.85)'; ctx.lineWidth=2.5; ctx.stroke(); ctx.setLineDash([]); }
+  if (hoverTile>=0 && G.T[hoverTile].t!==1){ const t=G.T[hoverTile]; ctx.beginPath(); hexOn(ctx, w2sx(t.x), w2sy(t.y), S*z); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=1.5; ctx.stroke(); }
+  // towns & buildings
+  const vis = t => t.x>x0-60 && t.x<x1+60 && t.y>y0-60 && t.y<y1+60;
+  const u = clamp(z*24, 5.5, 16);
+  for (const t of G.bldTiles){ if (!t.bld || !vis(t) || (t.town && t.bld!=='port')) continue; if (!detail && t.bld!=='port' && z<0.2) continue; if (t.town) continue; drawBld(t, w2sx(t.x), w2sy(t.y), u*0.85, tm); }
+  for (const t of G.towns){ if (!t.town || !vis(t)) continue; if (t.town===1 && z<0.17) continue;
+    const sx=w2sx(t.x), sy=w2sy(t.y); drawTownIcon(t, sx, sy, u*(t.town===1?0.85:1), tm); if (t.bld==='port') drawBld(t, sx, sy, u, tm); }
+  // labels and garrisons
+  for (const t of G.towns){ if (!t.town || !vis(t)) continue;
+    const showName = t.town===3 || (t.town===2 && z>0.22) || z>0.5;
+    const sx=w2sx(t.x), sy=w2sy(t.y);
+    if (showName) outlineText(t.name, sx, sy - u*1.4 - (t.town===3?u*0.7:0), t.town===3?Math.max(11,u*0.95):Math.max(9.5,u*0.75), t.town===3?'#ffe9a8':'#f2ead6', t.town===3?800:700);
+    if (detail || (t.town>=2 && z>0.26) || (t.owner===1 && z>0.2)){
+      const g = Math.floor(t.g), cap = TCAP[t.town], txt = (t.owner && cap!==Infinity) ? g+'/'+cap : String(g), fs = Math.max(9, u*0.7);
+      ctx.font = `800 ${fs}px system-ui,Arial`; const w = ctx.measureText(txt).width+8;
+      ctx.fillStyle='rgba(6,8,18,.82)'; ctx.strokeStyle = t.owner ? FACTIONS[t.owner].col : 'rgba(255,255,255,.35)'; ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.roundRect(sx-w/2, sy+u*0.8, w, fs+4, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = (t.owner && g>=cap) ? '#ffd35c' : (t.owner ? FLIGHT[t.owner] : '#ece2c4'); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt, sx, sy+u*0.8+fs/2+2); } }
+  if (detail){
+    const r0 = Math.max(0, Math.floor(y0/(1.5*S))), r1 = Math.min(GH-1, Math.ceil(y1/(1.5*S))), c0 = Math.max(0, Math.floor(x0/(S*SQ3))), c1 = Math.min(GW-1, Math.ceil(x1/(S*SQ3)));
+    for (let r=r0;r<=r1;r++) for (let c=c0;c<=c1;c++){ const t=G.T[r*GW+c]; if (t.town || t.g<1) continue;
+      outlineText(String(Math.floor(t.g)), w2sx(t.x), w2sy(t.y)+(t.bld?u*0.9:0), Math.max(10, 15*z), t.owner?FLIGHT[t.owner]:'#ece2c4'); }
+  }
+  // ships
+  for (const s of G.ships){ const p = shipPos(s); if (p.x<x0-40||p.x>x1+40||p.y<y0-40||p.y>y1+40) continue;
+    let ang = 0; if (s.path){ const A=G.T[s.path[s.i]], B=G.T[s.path[Math.min(s.i+1,s.path.length-1)]]; ang = Math.atan2(B.y-A.y, B.x-A.x); }
+    const sx=w2sx(p.x), sy=w2sy(p.y), su = clamp(z*20, 4.5, 13)*(s.kind==='war'?1.15:0.95), isSel = sel && sel.kind==='ship' && sel.s===s;
+    iconShip(sx, sy, su, ang, FACTIONS[s.owner].col, s.kind==='war', isSel);
+    if (s.n) outlineText(String(Math.round(s.n)), sx, sy-su*1.7, Math.max(10,su), FLIGHT[s.owner]);
+    if (isSel && s.path){ ctx.beginPath(); ctx.moveTo(sx,sy); for (let k=s.i+1;k<s.path.length;k++) ctx.lineTo(w2sx(G.T[s.path[k]].x), w2sy(G.T[s.path[k]].y)); ctx.setLineDash([5,5]); ctx.strokeStyle='#9fd8ff'; ctx.lineWidth=2; ctx.stroke(); ctx.setLineDash([]); }
+    if (s.kind==='war' && s.hp<WAR_HP){ ctx.fillStyle='#300'; ctx.fillRect(sx-su, sy+su*.7, su*2, 3); ctx.fillStyle='#4f4'; ctx.fillRect(sx-su, sy+su*.7, su*2*s.hp/WAR_HP, 3); } }
+  // armies
+  const ar = clamp(z*1.7, 0.42, 1.15);
+  for (const a of G.armies){
+    const p = armyPos(a); if (p.x<x0-40||p.x>x1+40||p.y<y0-40||p.y>y1+40) continue;
+    const sx=w2sx(p.x), sy=w2sy(p.y), r = armyRadius(a.n)*ar, isSel = sel && sel.kind==='army' && sel.a===a, F = FACTIONS[a.owner];
+    if (a.rail){ const A=G.T[a.hops[a.k]], B=G.T[a.hops[a.k+1]];
+      ctx.setLineDash([8,5]); ctx.strokeStyle='rgba(255,211,92,.85)'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(sx,sy); for (let k=a.k+1;k<a.hops.length;k++) ctx.lineTo(w2sx(G.T[a.hops[k]].x),w2sy(G.T[a.hops[k]].y)); ctx.stroke(); ctx.setLineDash([]);
+      const ang = Math.atan2(B.y-A.y, B.x-A.x); ctx.save(); ctx.translate(sx,sy); ctx.rotate(ang);
+      ctx.fillStyle='#1d2433'; ctx.strokeStyle='#ffd35c'; ctx.lineWidth=2; ctx.beginPath(); ctx.roundRect(-r*1.6,-r*.6,r*3.2,r*1.2,r*.4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=F.col; ctx.fillRect(-r*1.3,-r*.35,r*1.0,r*.7); ctx.fillRect(r*0.1,-r*.35,r*1.0,r*.7); ctx.restore();
+      outlineText(String(Math.round(a.n)), sx, sy-r*1.3, Math.max(10,r*0.9), '#fff'); continue; }
+    ctx.fillStyle = F.col; ctx.strokeStyle = isSel ? '#ffd35c' : '#fff'; ctx.lineWidth = isSel ? 3 : 1.6;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.2832); ctx.fill(); ctx.stroke();
+    const B = G.T[a.path[Math.min(a.i+1,a.path.length-1)]], A = G.T[a.path[a.i]], ang = Math.atan2(B.y-A.y,B.x-A.x);
+    ctx.fillStyle = isSel?'#ffd35c':'#fff'; ctx.beginPath(); ctx.moveTo(sx+Math.cos(ang)*(r+6), sy+Math.sin(ang)*(r+6)); ctx.lineTo(sx+Math.cos(ang+0.5)*r, sy+Math.sin(ang+0.5)*r); ctx.lineTo(sx+Math.cos(ang-0.5)*r, sy+Math.sin(ang-0.5)*r); ctx.closePath(); ctx.fill();
+    if (z>=0.12 || a.n>=40 || a.owner===1) outlineText(String(Math.round(a.n)), sx, sy+0.5, Math.max(9, r*0.95), '#fff');
+    if (isSel){ ctx.beginPath(); ctx.moveTo(sx,sy); for (let k=a.i+1;k<a.path.length;k++) ctx.lineTo(w2sx(G.T[a.path[k]].x), w2sy(G.T[a.path[k]].y)); ctx.setLineDash([5,5]); ctx.strokeStyle='rgba(255,211,92,.8)'; ctx.lineWidth=2; ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // effects
+  for (let k=fx.length-1;k>=0;k--){ const e=fx[k]; e.t += dtReal; if (e.t>=e.dur){ fx.splice(k,1); continue; }
+    const p=e.t/e.dur, sx=w2sx(e.x), sy=w2sy(e.y); if (sx<-80||sx>VW+80||sy<-80||sy>VH+80) continue; if (z<0.16 && e.col!==FACTIONS[1].col && !e.big) continue;
+    ctx.globalAlpha = 1-p; ctx.strokeStyle=e.col; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(sx, sy, (8+p*(e.big?40:22))*clamp(z*2,0.6,1.3), 0, 6.2832); ctx.stroke();
+    if (e.txt && (z>=0.16 || e.col===FACTIONS[1].col)) outlineText(e.txt, sx, sy-14-p*26, e.big?14:12, e.col==='#ffd35c'?'#ffd35c':'#fff');
+    ctx.globalAlpha = 1; }
+  lastFrameMs = performance.now()-t0;
+}
+function drawMini(now){
+  if (!OV) return;
+  const w = mini.width, h = mini.height;
+  if (!miniBase){ miniBase = document.createElement('canvas'); miniBase.width = w; miniBase.height = h; mbx = miniBase.getContext('2d'); }
+  if (now - miniDirtyT > 1500){ miniDirtyT = now; mbx.imageSmoothingQuality='high'; mbx.drawImage(OV, 0, 0, OV.width, OV.height, 0, 0, w, h); }
+  mctx.drawImage(miniBase, 0, 0);
+  const kx = w/(OV.width/OVS), ky = h/(OV.height/OVS);
+  for (const a of G.armies){ const p=armyPos(a); mctx.fillStyle=FACTIONS[a.owner].col; mctx.fillRect(p.x*kx-1.5, p.y*ky-1.5, 3, 3); }
+  for (const s of G.ships){ if (s.state==='dock') continue; const p=shipPos(s); mctx.fillStyle='#fff'; mctx.fillRect(p.x*kx-1, p.y*ky-1, 2, 2); }
+  const c = G.F[1].capT; mctx.strokeStyle='#ffd35c'; mctx.lineWidth=1; mctx.beginPath(); mctx.arc(c.x*kx, c.y*ky, 3.5, 0, 6.3); mctx.stroke();
+  mctx.strokeStyle='#fff'; mctx.lineWidth=1.3; mctx.strokeRect((cam.x-VW/2/cam.z)*kx, (cam.y-VH/2/cam.z)*ky, VW/cam.z*kx, VH/cam.z*ky);
+}
+/* ============================== soundtrack (original, procedural) ============================== */
+/* Peace: original lofi hip-hop. War: original eerie basement-mood cue. Not a reproduction of any song. */
+let actx = null, muted = false;
+const Music = (()=>{
+  const PEACE_BPM = 80, WAR_BPM = 118, XFADE = 4, SWING = 0.6;
+  const LOOK = 50, AHEAD = 0.28, DEF_VOL = 0.30;
+  let master=null, peaceG=null, warG=null, peaceFilt=null;
+  let noiseBuf=null, vinylBuf=null, swellBuf=null;
+  let track='off', timer=null, beatP=0, beatW=0, pAnchor=0, wAnchor=0;
+  let beds=[], vol=DEF_VOL, paused=false;
+  const midi = n => 440*Math.pow(2,(n-69)/12);
+  const running = () => !!(actx && track!=='off' && !muted && !paused && !window.__silent && vol>0.001);
+
+  function ensure(){
+    if (window.__silent) return false;
+    if (actx) return true;
+    try {
+      const AC = window.AudioContext||window.webkitAudioContext;
+      if (!AC) return false;
+      actx = new AC();
+      noiseBuf = makeNoise(actx, 2);
+      vinylBuf = makeVinyl(actx, 3.5);
+      swellBuf = makeSwell(actx, 2.4);
+      master = actx.createGain(); master.gain.value = vol;
+      master.connect(actx.destination);
+      peaceFilt = actx.createBiquadFilter(); peaceFilt.type='lowpass'; peaceFilt.frequency.value=4600; peaceFilt.Q.value=0.5;
+      peaceG = actx.createGain(); peaceG.gain.value=0; peaceG.connect(peaceFilt); peaceFilt.connect(master);
+      warG = actx.createGain(); warG.gain.value=0; warG.connect(master);
+      return true;
+    } catch(e){ actx = null; return false; }
+  }
+  function makeNoise(ctx, sec){
+    const n=Math.floor(ctx.sampleRate*sec), b=ctx.createBuffer(1,n,ctx.sampleRate), d=b.getChannelData(0);
+    for (let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    return b;
+  }
+  function makeVinyl(ctx, sec){
+    const n=Math.floor(ctx.sampleRate*sec), b=ctx.createBuffer(1,n,ctx.sampleRate), d=b.getChannelData(0);
+    let dust=0;
+    for (let i=0;i<n;i++){
+      dust = dust*0.995 + (Math.random()*2-1)*0.005;
+      let x = dust*0.35 + (Math.random()*2-1)*0.015;
+      if (Math.random()<0.0007) x += (Math.random()*2-1)*0.55;
+      if (Math.random()<0.00008){ const L=80+(Math.random()*120)|0; for (let k=0;k<L&&i+k<n;k++) d[i+k]=(Math.random()*2-1)*0.4*(1-k/L); i+=L; continue; }
+      d[i]=x;
+    }
+    return b;
+  }
+  function makeSwell(ctx, sec){
+    const n=Math.floor(ctx.sampleRate*sec), b=ctx.createBuffer(1,n,ctx.sampleRate), d=b.getChannelData(0);
+    for (let i=0;i<n;i++){
+      const env = Math.pow(i/(n-1), 2.8);
+      d[i]=(Math.random()*2-1)*env;
+    }
+    return b;
+  }
+  function flutter(t){ return 1 + 0.0024*Math.sin(t*2.15) + 0.0011*Math.sin(t*0.37); }
+  function envGain(ctx, t, att, dec, vel){
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vel), t+att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dec);
+    return g;
+  }
+  function epiano(ctx, dest, t, freq, dur, vel, pan){
+    const out=ctx.createGain(), p=ctx.createStereoPanner(), lp=ctx.createBiquadFilter();
+    p.pan.value=pan||0; lp.type='lowpass'; lp.frequency.value=3000; lp.Q.value=0.65;
+    const fl=flutter(t);
+    out.gain.setValueAtTime(0.0001,t);
+    out.gain.exponentialRampToValueAtTime(vel, t+0.008);
+    out.gain.exponentialRampToValueAtTime(vel*0.42, t+0.16);
+    out.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    const o1=ctx.createOscillator(); o1.type='sine'; o1.frequency.value=freq*fl;
+    const o2=ctx.createOscillator(); o2.type='sine'; o2.frequency.value=freq*2.004*fl;
+    const g2=ctx.createGain(); g2.gain.setValueAtTime(vel*0.16,t); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.26);
+    const o3=ctx.createOscillator(); o3.type='triangle'; o3.frequency.value=freq*0.997*fl;
+    const g3=ctx.createGain(); g3.gain.value=0.18;
+    o1.connect(out); o2.connect(g2); g2.connect(out); o3.connect(g3); g3.connect(out);
+    out.connect(lp); lp.connect(p); p.connect(dest);
+    o1.start(t); o2.start(t); o3.start(t); o1.stop(t+dur+0.04); o2.stop(t+dur+0.04); o3.stop(t+dur+0.04);
+  }
+  function bassNote(ctx, dest, t, freq, dur, vel){
+    const o=ctx.createOscillator(), o2=ctx.createOscillator(), lp=ctx.createBiquadFilter(), g=ctx.createGain(), g2=ctx.createGain();
+    o.type='sine'; o2.type='triangle'; o.frequency.value=freq; o2.frequency.value=freq; g2.gain.value=0.22;
+    lp.type='lowpass'; lp.frequency.value=500;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vel,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(dest);
+    o.start(t); o2.start(t); o.stop(t+dur+0.02); o2.stop(t+dur+0.02);
+  }
+  function kick(ctx, dest, t, vel){
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(92,t); o.frequency.exponentialRampToValueAtTime(36,t+0.11);
+    g.gain.setValueAtTime(vel,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t+0.24);
+  }
+  function snare(ctx, dest, t, vel, noise, rim){
+    const src=ctx.createBufferSource(); src.buffer=noise;
+    const bp=ctx.createBiquadFilter(); bp.type=rim?'bandpass':'highpass'; bp.frequency.value=rim?1900:1100; bp.Q.value=rim?2.2:0.8;
+    const g=ctx.createGain(); g.gain.setValueAtTime(vel,t); g.gain.exponentialRampToValueAtTime(0.0001,t+(rim?0.045:0.11));
+    src.connect(bp); bp.connect(g); g.connect(dest);
+    const o=ctx.createOscillator(); o.type='triangle'; o.frequency.value=rim?820:185;
+    const og=ctx.createGain(); og.gain.setValueAtTime(vel*(rim?0.22:0.32),t); og.gain.exponentialRampToValueAtTime(0.0001,t+0.055);
+    o.connect(og); og.connect(dest);
+    try { src.start(t, Math.random()*1.2); } catch(e){ src.start(t); }
+    src.stop(t+0.14); o.start(t); o.stop(t+0.1);
+  }
+  function hat(ctx, dest, t, vel, noise, open, pan){
+    const src=ctx.createBufferSource(); src.buffer=noise;
+    const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=7000;
+    const p=ctx.createStereoPanner(); p.pan.value=pan||0.25;
+    const g=ctx.createGain(); g.gain.setValueAtTime(vel,t); g.gain.exponentialRampToValueAtTime(0.0001,t+(open?0.14:0.035));
+    src.connect(hp); hp.connect(g); g.connect(p); p.connect(dest);
+    try { src.start(t, Math.random()*1.4); } catch(e){ src.start(t); }
+    src.stop(t+(open?0.16:0.05));
+  }
+  function boxNote(ctx, dest, t, freq, dur, vel){
+    const o=ctx.createOscillator(), o2=ctx.createOscillator(), g=ctx.createGain(), p=ctx.createStereoPanner();
+    o.type='sine'; o2.type='triangle'; o.frequency.value=freq; o2.frequency.value=freq*2.003;
+    const g2=ctx.createGain(); g2.gain.value=0.12;
+    p.pan.value=-0.15;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vel,t+0.012); g.gain.exponentialRampToValueAtTime(vel*0.35,t+0.08); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(p); p.connect(dest);
+    o.start(t); o2.start(t); o.stop(t+dur+0.03); o2.stop(t+dur+0.03);
+  }
+  function organNote(ctx, dest, t, freq, dur, vel, pan){
+    const o=ctx.createOscillator(), o2=ctx.createOscillator(), lp=ctx.createBiquadFilter(), g=ctx.createGain(), p=ctx.createStereoPanner();
+    o.type='square'; o2.type='sawtooth'; o.frequency.value=freq; o2.frequency.value=freq*1.003;
+    const g2=ctx.createGain(); g2.gain.value=0.35;
+    lp.type='lowpass'; lp.frequency.value=1400; lp.Q.value=0.4;
+    p.pan.value=pan||0;
+    g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vel,t+0.03); g.gain.setValueAtTime(vel,t+dur-0.05); g.gain.linearRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(p); p.connect(dest);
+    o.start(t); o2.start(t); o.stop(t+dur+0.02); o2.stop(t+dur+0.02);
+  }
+  function choirChord(ctx, dest, t, freqs, dur, vel){
+    const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=900; lp.Q.value=0.5;
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vel,t+0.45); g.gain.setValueAtTime(vel,t+dur-0.3); g.gain.linearRampToValueAtTime(0.0001,t+dur);
+    g.connect(lp); lp.connect(dest);
+    for (const f of freqs){
+      for (const det of [-1.004, 1, 1.005]){
+        const o=ctx.createOscillator(); o.type='sawtooth'; o.frequency.value=f*det;
+        const gg=ctx.createGain(); gg.gain.value=0.22;
+        o.connect(gg); gg.connect(g); o.start(t); o.stop(t+dur+0.05);
+      }
+    }
+  }
+  function drone(ctx, dest, t, dur, freq){
+    const o=ctx.createOscillator(), o2=ctx.createOscillator(), g=ctx.createGain(), lp=ctx.createBiquadFilter();
+    o.type='sine'; o2.type='sawtooth'; o.frequency.value=freq; o2.frequency.value=freq*0.5;
+    const g2=ctx.createGain(); g2.gain.value=0.18;
+    lp.type='lowpass'; lp.frequency.value=280;
+    g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.14,t+2.5); g.gain.setValueAtTime(0.14,t+dur-1); g.gain.linearRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(dest);
+    o.start(t); o2.start(t); o.stop(t+dur+0.05); o2.stop(t+dur+0.05);
+    return {stop(at){ try{ o.stop(at); o2.stop(at);}catch(e){} }};
+  }
+  function heartbeat(ctx, dest, t, vel){
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(58,t); o.frequency.exponentialRampToValueAtTime(36,t+0.16);
+    g.gain.setValueAtTime(vel,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.28);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t+0.3);
+    const o2=ctx.createOscillator(), g2=ctx.createGain();
+    o2.type='sine'; o2.frequency.setValueAtTime(70,t+0.18); o2.frequency.exponentialRampToValueAtTime(40,t+0.3);
+    g2.gain.setValueAtTime(vel*0.55,t+0.18); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.38);
+    o2.connect(g2); g2.connect(dest); o2.start(t+0.18); o2.stop(t+0.4);
+  }
+  function playSwell(ctx, dest, t, buf){
+    const src=ctx.createBufferSource(); src.buffer=buf;
+    const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(400,t); lp.frequency.exponentialRampToValueAtTime(2800,t+2.1);
+    const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.22,t+2.15); g.gain.exponentialRampToValueAtTime(0.0001,t+2.5);
+    src.connect(lp); lp.connect(g); g.connect(dest); src.start(t); src.stop(t+2.55);
+  }
+  function startVinyl(ctx, dest, buf, t){
+    const src=ctx.createBufferSource(); src.buffer=buf; src.loop=true;
+    const g=ctx.createGain(); g.gain.value=0.22;
+    const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=800;
+    src.connect(hp); hp.connect(g); g.connect(dest); src.start(t);
+    return src;
+  }
+
+  // --- original lofi charts (F major, 7th/9th voicings) ---
+  const PCHORDS = [
+    [[55,58,62,65,69],[48,52,55,58,62],[53,57,60,64,67],[50,53,57,60,65]],
+    [[58,62,65,69],[57,60,64,67],[55,58,62,65],[48,52,55,58,62]],
+    [[53,57,60,64,67],[50,53,57,60,65],[55,58,62,65,69],[48,52,55,58,62]],
+    [[58,62,65,69,72],[52,55,58,62,67],[57,60,64,67,72],[53,57,60,65,69]]
+  ];
+  const PBASS = [
+    [43,36,41,38],
+    [46,45,43,36],
+    [41,38,43,36],
+    [43,36,41,38]
+  ];
+
+  function t16(i, t0, bpm, swing){
+    const six=60/bpm/4;
+    return t0 + i*six + ((i%2)? (swing-0.5)*2*six : 0);
+  }
+
+  function schedPeace(ctx, dest, i, t0, noise){
+    const t = t16(i, t0, PEACE_BPM, SWING);
+    const bar = Math.floor(i/16)%16, step=i%16, sec=Math.floor(bar/4), ci=bar%4;
+    const chord=PCHORDS[sec][ci], root=PBASS[sec][ci];
+    if (step===0){
+      const dur=2.15+0.15*(sec===2?1:0);
+      for (let k=0;k<chord.length;k++) epiano(ctx, dest, t+k*0.008, midi(chord[k])*flutter(t), dur, 0.07-k*0.005, -0.2+k*0.1);
+    }
+    if (step===8 && sec!==2){
+      for (let k=0;k<Math.min(3,chord.length);k++) epiano(ctx, dest, t+k*0.01, midi(chord[k])*flutter(t), 0.9, 0.034, -0.1+k*0.08);
+    }
+    if (step===0) bassNote(ctx, dest, t, midi(root), 0.7, 0.30);
+    if (step===6) bassNote(ctx, dest, t, midi(root+(step%3===0?12:7)), 0.28, 0.16);
+    if (step===10) bassNote(ctx, dest, t, midi(root), 0.45, 0.22);
+    // boom-bap, slightly softer in section C
+    const drumV = sec===2?0.72:1;
+    if (step===0 || step===10) kick(ctx, dest, t, 0.36*drumV);
+    if (step===7 && bar%2===1) kick(ctx, dest, t, 0.20*drumV);
+    if (step===4 || step===12) snare(ctx, dest, t, (step===12?0.24:0.20)*drumV, noise, true);
+    if (step%2===0) hat(ctx, dest, t, (step===8||step===14?0.07:0.04)*drumV, noise, step===14 && bar%4===3, 0.3);
+    if (step%2===1 && (bar+step)%5===0) hat(ctx, dest, t, 0.018*drumV, noise, false, 0.4);
+  }
+
+  // --- original war cue in D minor (not a transcription of any game or song) ---
+  const WCHORDS = [
+    [50,57,62,65], // Dm
+    [46,53,58,65], // Bb
+    [47,54,62,65], // C/G-ish (C with G)
+    [45,52,60,64], // A
+    [50,57,62,65],
+    [53,57,60,65], // F
+    [46,53,58,62],
+    [47,50,55,62]  // C
+  ];
+  const WARP = [ // music-box cells (eighths), original
+    [74,77,76,72,70,74,69],
+    [77,81,79,76,74,72,70,69],
+    [74,72,77,76,69,70,74,77],
+    [81,79,77,74,76,72,69,74]
+  ];
+  const WARP_SEQ = [ // arp 16ths relative to chord root pattern
+    [50,57,62,65,69,65,62,57,50,57,62,65,69,72,69,65],
+    [46,53,58,62,65,62,58,53,46,53,58,62,70,65,62,58],
+    [47,55,62,67,71,67,62,55,47,55,62,67,70,67,62,55],
+    [45,52,60,64,69,64,60,52,45,52,60,64,67,64,60,52]
+  ];
+
+  function schedWar(ctx, dest, i, t0, noise, swell){
+    const t = t16(i, t0, WAR_BPM, 0.52);
+    const intro = 64; // 4 bars
+    const sw = swell||swellBuf;
+    if (i < intro){
+      if (i===0){ drone(ctx, dest, t, 8.2, midi(26)); if (sw) playSwell(ctx, dest, t+0.15, sw); }
+      if (i%8===0) heartbeat(ctx, dest, t, 0.15);
+      if (i===16 || i===48){
+        const ph = WARP[i===16?0:1], eighth=60/WAR_BPM/2;
+        ph.forEach((n,k)=> boxNote(ctx, dest, t+k*eighth, midi(n), 0.55, 0.08));
+      }
+      if (i>=48 && (i%4===0)) kick(ctx, dest, t, 0.12);
+      if (i>=56 && i%2===0) hat(ctx, dest, t, 0.02, noise, false, 0.1);
+      return;
+    }
+    const j = i-intro, bar=Math.floor(j/16)%8, step=j%16, ci=bar%8;
+    const chord=WCHORDS[ci];
+    if (j%128===0 && step===0) drone(ctx, dest, t, 16.8, midi(26));
+    if (step===0) choirChord(ctx, dest, t, chord.map(midi), 60/WAR_BPM*4*0.98, 0.028);
+    const arp = WARP_SEQ[ci%4];
+    organNote(ctx, dest, t, midi(arp[step])*flutter(t), 0.14, 0.032+(step%4===0?0.015:0), (step%2?0.15:-0.15));
+    if (bar%4===0 && step===0){
+      const ph = WARP[(bar/4|0)%4], eighth=60/WAR_BPM/2;
+      ph.forEach((n,k)=> boxNote(ctx, dest, t+k*eighth, midi(n), 0.42, 0.06));
+    }
+    if (step===0 || step===8) kick(ctx, dest, t, 0.18);
+    if (step===6) kick(ctx, dest, t, 0.10);
+    if (step===4 || step===12) snare(ctx, dest, t, 0.10, noise, false);
+    if (step%2===0) hat(ctx, dest, t, step%4===2?0.05:0.03, noise, step===14, 0.2);
+    if (step===0) bassNote(ctx, dest, t, midi(chord[0]-12), 0.55, 0.2);
+    if (step===8) bassNote(ctx, dest, t, midi(chord[0]-12), 0.4, 0.14);
+  }
+
+  function stopBeds(){ for (const s of beds){ try{ s.stop(); }catch(e){} } beds.length=0; }
+  function stopSched(){ if (timer){ clearTimeout(timer); timer=null; } }
+
+  function scheduler(){
+    timer=null;
+    if (!running() || !actx) return;
+    try {
+      const now=actx.currentTime;
+      if (peaceG && (track==='peace' || peaceG.gain.value>0.002)){
+        while (t16(beatP, pAnchor, PEACE_BPM, SWING) < now+AHEAD){
+          schedPeace(actx, peaceG, beatP, pAnchor, noiseBuf);
+          beatP++;
+        }
+      }
+      if (warG && (track==='war' || warG.gain.value>0.002)){
+        while (t16(beatW, wAnchor, WAR_BPM, 0.52) < now+AHEAD){
+          schedWar(actx, warG, beatW, wAnchor, noiseBuf);
+          beatW++;
+        }
+      }
+    } catch(e){}
+    if (running()) timer=setTimeout(scheduler, LOOK);
+  }
+  function startSched(){
+    if (timer || !running()) return;
+    const now=actx.currentTime+0.05;
+    const catchUp = (anchor, beat, bpm, swing) => {
+      if (t16(beat, anchor, bpm, swing) < now-0.02) return now - beat*(60/bpm/4);
+      return anchor;
+    };
+    if (track==='peace' || (peaceG && peaceG.gain.value>0.002)) pAnchor = beatP===0 ? (pAnchor||now) : catchUp(pAnchor, beatP, PEACE_BPM, SWING);
+    if (track==='war' || (warG && warG.gain.value>0.002)) wAnchor = beatW===0 ? (wAnchor||now) : catchUp(wAnchor, beatW, WAR_BPM, 0.52);
+    scheduler();
+  }
+
+  function applyMuteGain(){
+    if (!master || !actx) return;
+    const t=actx.currentTime, live=!muted && !window.__silent && vol>0.001 && track!=='off';
+    try {
+      master.gain.cancelScheduledValues(t);
+      master.gain.setTargetAtTime(live && !paused ? vol : 0, t, 0.05);
+    } catch(e){}
+  }
+  async function applyPause(){
+    if (!actx || window.__silent) return;
+    try {
+      if (paused){ stopSched(); applyMuteGain(); if (actx.state==='running') await actx.suspend(); }
+      else {
+        applyMuteGain();
+        if (actx.state==='suspended') await actx.resume();
+        startSched();
+      }
+    } catch(e){}
+  }
+
+  function startPeaceBeds(ctx, dest, t){
+    const v=startVinyl(ctx, dest, vinylBuf||makeVinyl(ctx,3.5), t);
+    beds.push(v);
+  }
+
+  function start(){
+    track='peace'; beatP=0; beatW=0;
+    if (window.__silent) return;
+    if (!ensure()) return;
+    try {
+      if (actx.state==='suspended') actx.resume();
+      const t=actx.currentTime;
+      stopBeds(); stopSched();
+      peaceG.gain.cancelScheduledValues(t); warG.gain.cancelScheduledValues(t);
+      peaceG.gain.setValueAtTime(1,t); warG.gain.setValueAtTime(0,t);
+      master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(muted||paused?0:vol, t);
+      pAnchor=t+0.08; beatP=0;
+      startPeaceBeds(actx, peaceG, pAnchor);
+      startSched();
+    } catch(e){}
+  }
+  function toWar(){
+    if (track==='war') return;
+    track='war'; beatW=0;
+    if (window.__silent || !ensure()) return;
+    try {
+      if (actx.state==='suspended' && !paused) actx.resume();
+      const t=actx.currentTime;
+      warG.gain.cancelScheduledValues(t); peaceG.gain.cancelScheduledValues(t);
+      warG.gain.setValueAtTime(0,t); warG.gain.linearRampToValueAtTime(0.85,t+XFADE);
+      const pg=peaceG.gain.value; peaceG.gain.setValueAtTime(pg,t); peaceG.gain.linearRampToValueAtTime(0,t+XFADE);
+      wAnchor=t+0.05; beatW=0;
+      startSched();
+      setTimeout(()=>{ if (track==='war' && peaceG && actx){ try{ if (peaceG.gain.value<0.01) peaceG.gain.setValueAtTime(0,actx.currentTime);}catch(e){} } }, XFADE*1000+80);
+    } catch(e){}
+  }
+  function onWar(a,b){
+    if (track==='war' || !G) return;
+    if (BYZ===1){ if (!((a===2&&b===1)||(a===1&&b===2))) return; }
+    else { if (a!==1 && b!==1) return; }
+    toWar();
+  }
+  function stop(){
+    track='off'; stopSched();
+    if (!actx) return;
+    try {
+      const t=actx.currentTime;
+      if (peaceG){ peaceG.gain.cancelScheduledValues(t); peaceG.gain.setTargetAtTime(0,t,0.05); }
+      if (warG){ warG.gain.cancelScheduledValues(t); warG.gain.setTargetAtTime(0,t,0.05); }
+      setTimeout(stopBeds, 300);
+    } catch(e){ stopBeds(); }
+  }
+  function setMuted(m){ muted=!!m; applyMuteGain(); if (running()) startSched(); else stopSched(); }
+  function setPaused(p){ paused=!!p; applyPause(); }
+  function setVolume(v){ vol=Math.max(0,Math.min(1,+v||0)); applyMuteGain(); if (running()) startSched(); else stopSched(); }
+
+  async function render(kind, sec){
+    const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    const sr=44100, ctx=new AC(2, Math.floor(sr*sec), sr);
+    const dest=ctx.createGain(); dest.gain.value=0.55; dest.connect(ctx.destination);
+    const nbuf=makeNoise(ctx,2), vbuf=makeVinyl(ctx,3.5), sw=makeSwell(ctx,2.4);
+    if (kind==='peace'){
+      const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=4600; lp.connect(dest);
+      startVinyl(ctx, lp, vbuf, 0);
+      const n=Math.ceil(sec/(60/PEACE_BPM/4))+8;
+      for (let i=0;i<n;i++){ if (t16(i,0,PEACE_BPM,SWING)>=sec-0.04) break; schedPeace(ctx, lp, i, 0, nbuf); }
+    } else {
+      const n=Math.ceil(sec/(60/WAR_BPM/4))+8;
+      for (let i=0;i<n;i++){ if (t16(i,0,WAR_BPM,0.52)>=sec-0.04) break; schedWar(ctx, dest, i, 0, nbuf, sw); }
+    }
+    return ctx.startRendering();
+  }
+
+  return { start, toWar, onWar, stop, setMuted, setPaused, setVolume, render, get track(){return track;}, get volume(){return vol;}, DEF_VOL };
+})();
+/* ============================== sfx (shares actx / muted with music.js) ============================== */
+function beep(freq, dur, type='sine', vol=0.05, slide=0){
+  if (muted || window.__silent) return;
+  try {
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if (actx.state === 'suspended' && !(G && G.paused)) actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide), t+dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur+0.02);
+  } catch(e) {}
+}
+let lastFight = 0;
+const sfx = {
+  send(){ beep(440,.08,'triangle',.04,200); },
+  capture(){ beep(523,.1,'triangle',.06); setTimeout(()=>beep(784,.16,'triangle',.06),90); },
+  coin(){ beep(988,.07,'square',.03); setTimeout(()=>beep(1319,.12,'square',.03),70); },
+  raze(){ beep(180,.25,'sawtooth',.05,-120); },
+  lose(){ beep(300,.25,'sawtooth',.05,-150); },
+  fight(){ const n=performance.now(); if (n-lastFight<120) return; lastFight=n; beep(120,.12,'square',.025,-60); },
+  win(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle',.07),i*140)); },
+  defeat(){ [392,330,262,196].forEach((f,i)=>setTimeout(()=>beep(f,.3,'sawtooth',.05),i*200)); },
+  warn(){ beep(660,.12,'square',.04); setTimeout(()=>beep(660,.12,'square',.04),160); }
+};
+
+/* ============================== input ============================== */
+const keys = {}, ptr = {x:0, y:0, inside:false};
+const playing = () => G && $('startOv').classList.contains('hidden');
+function pickShip(sx, sy, owner){
+  let best=null, bd=18;
+  for (const s of G.ships){ if (owner && s.owner!==owner) continue; const p=shipPos(s), d=Math.hypot(w2sx(p.x)-sx, w2sy(p.y)-sy); if (d<bd){ bd=d; best=s; } }
+  return best;
+}
+function pickArmy(sx, sy, owner){
+  let best=null, bd=1e9; const ar = clamp(cam.z*1.7, 0.42, 1.15);
+  for (const a of G.armies){ if (owner && a.owner!==owner) continue; const p=armyPos(a), d=Math.hypot(w2sx(p.x)-sx, w2sy(p.y)-sy);
+    if (d < armyRadius(a.n)*ar+5 && d<bd){ bd=d; best=a; } }
+  return best;
+}
+function pctN(tile){ return clamp(Math.floor(tile.g*G.pct/100), Math.min(1,Math.floor(tile.g)), Math.floor(tile.g)); }
+const selTile = () => (G && G.sel && G.sel.kind==='tile') ? G.T[G.sel.i] : null;
+function setMode(m){ G.mode = m; cv.classList.toggle('aim', !!m); }
+
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  if (!G || e.button!==0 || !playing()) return;
+  drag = {x:e.clientX, y:e.clientY, cx:cam.x, cy:cam.y, moved:false};
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  ptr.x = e.clientX; ptr.y = e.clientY; ptr.inside = true;
+  if (drag){ const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if (!drag.moved && Math.hypot(dx,dy)>5){ drag.moved = true; cv.classList.add('drag'); }
+    if (drag.moved){ cam.x = drag.cx - dx/cam.z; cam.y = drag.cy - dy/cam.z; clampCam(); } }
+});
+cv.addEventListener('pointerleave', () => { ptr.inside = false; });
+cv.addEventListener('pointerup', e => {
+  if (!drag) return; const was = drag; drag = null; cv.classList.remove('drag');
+  if (!was.moved && G) handleClick(e.clientX, e.clientY, e.shiftKey);
+});
+cv.addEventListener('contextmenu', e => { e.preventDefault(); if (G && !G.over && playing()){ if (G.mode){ setMode(null); return; } const w=s2w(e.clientX,e.clientY); handleSend(pickIdx(w.x,w.y)); } });
+cv.addEventListener('wheel', e => { e.preventDefault(); if (G) setZoom(cam.z*Math.exp(-e.deltaY*0.0013), e.clientX, e.clientY); }, {passive:false});
+
+function handleClick(sx, sy, shift){
+  if (G.over) return;
+  const w = s2w(sx,sy), ti = pickIdx(w.x,w.y);
+  if (G.mode){ modeClick(ti); return; }
+  const ship = pickShip(sx, sy, 1);
+  if (ship){ G.sel = (G.sel && G.sel.kind==='ship' && G.sel.s===ship) ? null : {kind:'ship', s:ship}; return; }
+  if (G.sel && G.sel.kind==='ship' && ti>=0){
+    const s = G.sel.s, t = G.T[ti];
+    if (s.kind==='war'){
+      const enemy = pickShip(sx, sy, 0);
+      if (enemy && enemy.owner!==1){ if (!G.war[1][enemy.owner]){ toast(`You are at peace with ${G.F[enemy.owner].name}.`); return; } s.target = enemy; s.state='hunt'; s.retarget=0; s.path = s.path || null; sfx.send(); return; }
+      if (t.sea || (t.bld==='port' && t.owner===1)){ if (s.n){ toast('This warship carries troops — it will land them first.'); return; } shipOrder(s, ti); sfx.send(); return; }
+    } else if (t.sea){ toast('Trade ships sail their own routes. Warships take orders.'); return; }
+  }
+  const army = pickArmy(sx, sy, 1);
+  if (army){ G.sel = (G.sel&&G.sel.kind==='army'&&G.sel.a===army) ? null : {kind:'army', a:army}; return; }
+  if (ti<0){ G.sel=null; return; }
+  const t = G.T[ti];
+  if (G.sel && G.sel.kind==='tile' && G.sel.i===ti){ G.sel=null; return; }
+  if (t.owner===1 && !(shift && G.sel && G.sel.kind!=='ship')){ G.sel = {kind:'tile', i:ti}; return; }
+  if (G.sel && G.sel.kind!=='ship') handleSend(ti); else G.sel = null;
+}
+function blockMsg(tgt){
+  if (tgt.t===1) return 'That is sea. Ship troops from a port with a warship (T).';
+  if (tgt.t===2) return 'Mountains are impassable — find a pass.';
+  if (tgt.owner && tgt.owner!==1 && !G.war[1][tgt.owner]) return `You are at peace with ${G.F[tgt.owner].name}. Declare war in Diplomacy (D) first.`;
+  return '';
+}
+function handleSend(ti){
+  if (!G.sel || ti<0) return;
+  const tgt = G.T[ti], why = blockMsg(tgt);
+  if (why){ toast(why); return; }
+  if (G.sel.kind==='tile'){
+    const src = G.T[G.sel.i]; if (src.i===ti) return;
+    if (src.owner!==1){ G.sel=null; return; }
+    const n = pctN(src); if (n<1){ toast('No troops to send from there.'); return; }
+    if (!launch(1, src.i, ti, n)) toast('No land route there (blocked by sea, mountains or peaceful borders).');
+  } else if (G.sel.kind==='army'){
+    const a = G.sel.a; if (a.dead || a.rail) { G.sel=null; return; }
+    const nxt = a.path[Math.min(a.i+1,a.path.length-1)], cur = a.path[a.i];
+    if (ti===cur && a.path.length>1){ a.path = [a.path[a.i+1], cur]; a.t = 1-a.t; a.i = 0; sfx.send(); return; }
+    let np;
+    if (ti===nxt) np = [cur, nxt];
+    else { const rest = findPath(nxt, ti, 1); if (!rest){ toast('No route to that tile.'); return; } np = [cur].concat(rest); }
+    a.path = np; a.i = 0; sfx.send();
+  }
+}
+function modeClick(ti){
+  const src = selTile(); const m = G.mode; setMode(null);
+  if (!src || ti<0) return;
+  const t = G.T[ti];
+  if (m==='ship'){
+    const err = seaTransport(1, src.i, ti, pctN(src));
+    if (err) toast(err, 'warn'); else toast(`Fleet sails for ${t.town ? t.name : 'the far coast'}.`, 'blue');
+  } else if (m==='rail'){
+    if (!railOK(1, src, t)){ toast(`Pick another of your stations linked by rail (stations link within ${RAIL_MAX} hexes).`, 'warn'); return; }
+    const n = pctN(src); if (n<1){ toast('No troops at this station.'); return; }
+    launch(1, src.i, ti, n);
+  }
+}
+// ---- build / demolish
+let razeArm = null;
+function tryAct(kind){
+  if (!G || G.over || !playing()) return;
+  const t = selTile();
+  if (!t){ toast('Select one of your tiles first.'); return; }
+  const why = buildBlock(1, t, kind); if (why){ toast(why, 'warn'); return; }
+  const c = costOf(1, kind); doBuild(1, t, kind); sfx.coin();
+  const msg = {town:`Founded ${t.name} (${c}g): troops up to ${TCAP[1]} and +${GOLD[1]} gold/s.`, fort:`Fort raised (${c}g). Enemies within ${FORT_R} hexes march at ${FORT_SLOW*100}% speed; its garrison fights ×${FORT_DEF}.`,
+    factory:`Factory built (${c}g): +${FACTORY_GOLD} gold/s.`, station:`Train station built (${c}g). Stations within ${RAIL_MAX} hexes link up; select one and press G, then click another.`,
+    port:`Port built (${c}g). Buy trade ships (M) and warships (W) here.`, trade:`Trade ship launched (${c}g). It sails to a friendly port and earns gold each trip.`,
+    war:`Warship launched (${c}g). It hunts enemy ships at war and carries troops (T).`}[kind];
+  toast(msg, 'blue');
+}
+function tryDemolish(){
+  if (!G || G.over || !playing()) return;
+  const t = selTile(); if (!t){ toast('Select one of your tiles first.'); return; }
+  const k = demolishWhat(t); if (!k){ toast(t.town===3 ? 'You cannot raze your capital.' : 'Nothing to demolish here.', 'warn'); return; }
+  const r = refundOf(1, k);
+  if (razeArm && razeArm.i===t.i && performance.now() < razeArm.until){ doDemolish(1, t); razeArm = null; sfx.raze(); toast(`${k==='town'?'Razed the town':'Demolished the '+KIND_NAME[k].toLowerCase()}: +${r} gold.`, 'warn'); }
+  else { razeArm = {i:t.i, until: performance.now()+3500}; toast(`Press X again to ${k==='town'?'raze '+t.name:'demolish the '+KIND_NAME[k].toLowerCase()} for +${r} gold.`, 'warn'); }
+}
+function tryShip(){
+  const t = selTile(); if (!t){ toast('Select one of your ports first.'); return; }
+  if (t.bld!=='port'){ toast('Ship troops from one of your ports.', 'warn'); return; }
+  if (!dockedShips(t,'war').length){ toast('No warship docked here — buy one (W).', 'warn'); return; }
+  if (t.g<1){ toast('No troops at this port.', 'warn'); return; }
+  setMode('ship'); toast(`Click a coastal tile to land up to ${Math.min(SHIP_CAP, pctN(t))} troops (right-click cancels).`);
+}
+function tryRail(){
+  const t = selTile(); if (!t || t.bld!=='station'){ toast('Select one of your train stations first.'); return; }
+  if (G.bldTiles.filter(x=>x.bld==='station' && x.owner===1).length<2){ toast('Build a second station to make a rail line.', 'warn'); return; }
+  setMode('rail'); toast('Click another of your stations (right-click cancels).');
+}
+document.querySelectorAll('.acts button[data-k]').forEach(b => b.onclick = () => tryAct(b.dataset.k));
+$('b_raze').onclick = tryDemolish; $('b_ship').onclick = tryShip; $('b_rail').onclick = tryRail;
+
+addEventListener('keydown', e => {
+  if (!G || (e.target.tagName==='INPUT' && e.key!==' ')) return;
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (!playing()) return;
+  if (e.ctrlKey||e.metaKey||e.altKey) return;
+  if (k===' '){ e.preventDefault(); togglePause(); }
+  else if (k==='escape'){ if (G.mode) setMode(null); else if (!$('diplo').classList.contains('hidden')) toggleDiplo(); else G.sel = null; razeArm = null; }
+  else if (k>='1'&&k<='4') setPct([25,50,75,100][+k-1]);
+  else if (k==='h') camHome();
+  else if (k==='z') fitMap();
+  else if (k==='d') toggleDiplo();
+  else if (k==='b') tryAct('town'); else if (k==='f') tryAct('fort'); else if (k==='c') tryAct('factory');
+  else if (k==='r') tryAct('station'); else if (k==='p') tryAct('port'); else if (k==='m') tryAct('trade'); else if (k==='w') tryAct('war');
+  else if (k==='t') tryShip(); else if (k==='g') tryRail(); else if (k==='x') tryDemolish();
+  else if (k==='+'||k==='=') setZoom(cam.z*1.2);
+  else if (k==='-'||k==='_') setZoom(cam.z/1.2);
+  if (['arrowup','arrowdown','arrowleft','arrowright'].includes(k)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k]=false; });
+function setPct(p){ G.pct = clamp(p,1,100); $('pct').value = G.pct; setPctButtons(); }
+function setPctButtons(){ document.querySelectorAll('.pcts button').forEach(b => b.classList.toggle('on', +b.dataset.p===G.pct)); }
+document.querySelectorAll('.pcts button').forEach(b => b.addEventListener('click', () => setPct(+b.dataset.p)));
+$('pct').addEventListener('input', e => { G.pct = +e.target.value; setPctButtons(); });
+$('pct').addEventListener('change', e => e.target.blur());
+function togglePause(){ if (!G || G.over) return; G.paused = !G.paused; $('pauseOv').classList.toggle('hidden', !G.paused); $('pauseBtn').classList.toggle('on', G.paused); Music.setPaused(G.paused); }
+function toggleMute(){ muted = !muted; $('muteBtn').textContent = muted ? 'Muted' : 'Sound'; $('muteBtn').classList.toggle('on', muted); Music.setMuted(muted); }
+$('pauseBtn').onclick = togglePause; $('resumeBtn').onclick = togglePause; $('muteBtn').onclick = toggleMute;
+$('musVol').addEventListener('input', e => Music.setVolume((+e.target.value)/100));
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => { G.speed = +b.dataset.s; document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', x===b)); });
+$('zoomIn').onclick = () => setZoom(cam.z*1.25); $('zoomOut').onclick = () => setZoom(cam.z/1.25);
+$('homeBtn').onclick = camHome; $('fitBtn').onclick = fitMap; $('dipBtn').onclick = () => toggleDiplo(); $('dipClose').onclick = () => toggleDiplo();
+$('legendBtn').onclick = () => $('legend').classList.toggle('hidden');
+mini.addEventListener('pointerdown', e => {
+  const go = ev => { const r = mini.getBoundingClientRect(); cam.x = (ev.clientX-r.left)/r.width*WORLD_W; cam.y = (ev.clientY-r.top)/r.height*WORLD_H; clampCam(); };
+  go(e); const mv = ev => go(ev), up = () => { removeEventListener('pointermove',mv); removeEventListener('pointerup',up); };
+  addEventListener('pointermove',mv); addEventListener('pointerup',up);
+});
+$('facts').addEventListener('click', e => { const r = e.target.closest('.fr'); if (!r) return; const f = G.F[+r.dataset.id]; if (f && f.capT){ cam.x=f.capT.x; cam.y=f.capT.y; clampCam(); } });
+
+/* ============================== diplomacy UI ============================== */
+function toggleDiplo(){ if (!playing()) return; $('diplo').classList.toggle('hidden'); txtCache['h_dipRows'] = ''; updateDiplo(); }
+function relOf(b){ if (b===1) return ['you','YOU']; if (G.war[1][b]) return ['war','WAR']; if (inTruce(1,b)) return ['truce','TRUCE']; return ['peace','PEACE']; }
+function updateDiplo(){
+  if ($('diplo').classList.contains('hidden')) return;
+  const me = strength(1);
+  const rows = G.F.slice(2).map(f => {
+    if (!f.alive) return `<div class="drow" style="opacity:.4"><i style="background:${f.col}"></i><div>${f.full}<small>${f.ruler}</small></div><div><small>destroyed</small></div><div></div><div></div><div></div></div>`;
+    const [cls, lab] = relOf(f.id), r = strength(f.id)/Math.max(1,me), tr = inTruce(1,f.id) ? Math.ceil(G.truce[key2(1,f.id)]-G.time) : 0;
+    const wars = []; for (let b=1;b<=G.NF;b++) if (G.war[f.id][b] && b!==1) wars.push(G.F[b].name);
+    const status = cls==='war' ? `at war ${fmtTime(warTime(1,f.id))}` : tr ? `truce ${tr}s` : 'at peace';
+    return `<div class="drow"><i style="background:${f.col}"></i><div><b>${f.full}</b><small>${f.ruler} · ${f.capT.owner===f.id?f.capT.name:'capital lost'}</small></div>`+
+      `<div><small>${wars.length?'Fighting: '+wars.join(', '):'No other wars'}</small></div>`+
+      `<div><span class="rel ${cls}">${lab}</span><small>${status}</small></div>`+
+      `<div><small>Strength ×${r.toFixed(2)}</small><div class="str"><b style="width:${Math.min(100,r*50)}%;background:${f.col}"></b></div></div>`+
+      `<div style="text-align:right">${cls==='war' ? `<button class="bpeace" data-a="peace" data-id="${f.id}">Propose peace</button>` : `<button class="bwar" data-a="war" data-id="${f.id}" ${tr?'disabled title="Truce in force"':''}>Declare war</button>`}</div></div>`;
+  }).join('');
+  setHtml('dipRows', rows);
+}
+$('dipRows').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const id = +b.dataset.id;
+  if (b.dataset.a==='war'){ if (declareWar(1, id)) sfx.warn(); else toast('Cannot declare war now (truce).'); }
+  else { if (acceptsPeace(id, 1)) makePeace(1, id); else { toast(`${G.F[id].name} rejects your peace offer.`, 'warn'); G.F[id].propCD[1] = G.time; } }
+  txtCache['h_dipRows']=''; updateDiplo();
+});
+function updateProps(){
+  const html = G.popups.map(p => { const f = G.F[p.from]; return `<div class="prop panel"><span><b style="color:${f.col}">${f.ruler}</b> of the ${f.name} proposes peace <small style="color:var(--dim)">(war ${fmtTime(warTime(1,p.from))})</small></span>`+
+    `<button class="bpeace" data-a="acc" data-id="${p.from}">Accept</button><button class="bwar" data-a="dec" data-id="${p.from}">Decline</button></div>`; }).join('');
+  setHtml('props', html);
+}
+$('props').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const id = +b.dataset.id;
+  if (b.dataset.a==='acc') makePeace(1, id); else { G.popups = G.popups.filter(p=>p.from!==id); toast(`You rejected the ${G.F[id].name}' offer. The war goes on.`); }
+  txtCache['h_props']=''; updateProps();
+});
+let banT = null;
+function banner(title, sub){
+  $('banTitle').textContent = title; $('banSub').textContent = sub; const b = $('banner'); b.classList.remove('hidden'); b.style.opacity = 1;
+  clearTimeout(banT); banT = setTimeout(()=>{ b.style.opacity = 0; banT = setTimeout(()=>b.classList.add('hidden'), 900); }, 4200);
+}
+
+/* ============================== HUD ============================== */
+let txtCache = {};
+function setText(id, v){ if (txtCache[id]!==v){ txtCache[id]=v; $(id).textContent = v; } }
+function setHtml(id, v){ const k='h_'+id; if (txtCache[k]!==v){ txtCache[k]=v; $(id).innerHTML = v; } }
+const fmtN = n => Math.floor(n).toLocaleString();
+function updateHud(){
+  const B = G.F[1], w = G.pk.win, need = Math.ceil(w.dom*G.townTotal);
+  setText('bTroops', fmtN(B.troops)); setText('bTowns', String(B.ntowns)); setText('bLand', (B.land/G.landCount*100).toFixed(1)+'%');
+  let wars=0; for (let b=2;b<=G.NF;b++) if (G.war[1][b]) wars++; setText('bWars', String(wars)); $('bWars').style.color = wars? '#ff8a80' : '';
+  setText('bGold', fmtN(B.gold)); setText('bGoldRate', `+${B.rate.toFixed(1)}/s`+(G.stats.trade?` · trade ${G.stats.trade}g`:''));
+  setText('clock', `${fmtTime(G.time)}`);
+  let txt = `Towns ${B.ntowns}/${need}`, prog = B.ntowns/need;
+  if (w.trade){ txt += ` · Trade ${Math.floor(G.stats.trade)}/${w.trade}g`; prog = Math.max(prog, G.stats.trade/w.trade); }
+  if (w.caps){ txt += ` · Capitals ${G.stats.elim}/${w.caps}`; prog = Math.max(prog, G.stats.elim/w.caps); }
+  if (w.seljuk){ txt += ` · Isfahan ${G.F[2].alive?'stands':'fallen'}`; }
+  setText('domTxt', txt); $('domFill').style.width = Math.min(100, prog*100)+'%';
+  const rows = G.F.slice(1).map(f => { const [cls, lab] = relOf(f.id);
+    return `<div class="fr ${f.alive?'':'dead'} ${f.id===1?'me':''}" data-id="${f.id}" title="${f.full} — ${f.ruler}"><i style="background:${f.col}"></i><span>${f.name}</span><span>${f.ntowns}</span><span>${fmtN(f.troops)}</span><span class="g">${fmtN(f.gold)}</span><span class="rel ${f.alive?cls:''}">${f.alive?lab:'—'}</span></div>`; }).join('');
+  setHtml('facts', `<div class="fh"><span></span><span>Realm</span><span style="text-align:right">Towns</span><span style="text-align:right">Troops</span><span style="text-align:right">Gold</span><span style="text-align:center">You</span></div>`+rows);
+  updateDiplo(); updateProps();
+}
+const ownerName = o => o ? G.F[o].name + (o===1?' (you)':'') : 'Neutral';
+const TOWN_NAME = ['', 'Town', 'City', 'Capital'];
+function updateSendPanel(){
+  const p = $('send');
+  const sel = G.sel;
+  if (sel && sel.kind==='ship'){
+    const s = sel.s, st = {dock:'docked', sail:'sailing to trade', return:'returning to port', move:'under way', idle:'holding position', hunt:'hunting', transport:'carrying troops'}[s.state]||s.state;
+    p.className = 'panel armyMode'; setHtml('selInfo', `<span>${s.kind==='war'?'Warship':'Trade ship'} · ${st}${s.n?' · '+Math.round(s.n)+' troops':''}${s.kind==='war'?' · hull '+Math.ceil(s.hp)+'/'+WAR_HP:''}</span><span>${s.kind==='war'?'Click sea to move · your port to dock · enemy ship to attack':'Earns gold at each port it reaches'}</span>`);
+    setText('spdTxt', (s.kind==='war'?WAR_SPEED:TRADE_SPEED)+' hex/s'); $('spdFill').style.width='100%'; setText('etaLine',''); return; }
+  if (sel && sel.kind==='army'){
+    const a = sel.a, d = G.T[armyDest(a)], sp = a.rail ? RAIL_SPEED : speedFor(a.n);
+    p.className = 'panel armyMode'; setHtml('selInfo', `<span>${a.rail?'Train':'Army'} of ${Math.round(a.n)} → ${d.town?d.name:'open land'}</span><span>${a.rail?'Rail transit':'Click a tile to redirect · its current tile to turn back'}</span>`);
+    setText('spdTxt', sp.toFixed(2)+' hex/s'); $('spdFill').style.width = Math.min(100, sp/SPEED_BASE*100)+'%'; setText('etaLine', 'ETA '+Math.round(armyRemaining(a)/sp)+'s'); return; }
+  const t = selTile();
+  if (!t){ p.className = 'panel off'; setHtml('selInfo', `<span>Select one of your tiles</span><span>${G.mode?'':'Drag to pan · wheel to zoom'}</span>`); return; }
+  const n = pctN(t), sp = speedFor(Math.max(1,n));
+  p.className = 'panel' + (t.g<1 ? ' noTroops' : '');
+  const blds = [t.town?TOWN_NAME[t.town]:'', t.bld?KIND_NAME[t.bld]:''].filter(Boolean).join(' + ') || (t.ford ? 'Ford' : BIOME[t.biome]);
+  const docked = t.bld==='port' ? ` · ships ${G.ships.filter(s=>s.home===t.i&&s.kind==='trade').length}T/${G.ships.filter(s=>s.home===t.i&&s.kind==='war').length}W` : '';
+  setHtml('selInfo', `<span>${t.town?t.name:blds} · ${Math.floor(t.g)}${t.town&&t.town<3?'/'+TCAP[t.town]:''} troops</span><span>${t.town?blds+' · ':''}+${t.town?PROD[t.town]:0} troops/s${docked}</span>`);
+  for (const k of ['town','fort','factory','station','port','trade','war']){
+    const b = $('b_'+k), why = buildBlock(1, t, k), c = costOf(1, k), sm = b.querySelector('small');
+    const show = why && !why.startsWith('Need') ? '—' : c+'g';
+    if (sm.textContent!==show) sm.textContent = show; b.disabled = !!why; b.title = why || {town:'Town: +troops (cap 50) and gold', fort:`Fort: enemies within ${FORT_R} hexes move at ${FORT_SLOW*100}% speed; defenders ×${FORT_DEF}`, factory:`Factory: +${FACTORY_GOLD} gold/s`, station:'Train station: rail troops between your stations at '+RAIL_SPEED+' hex/s', port:'Port: build ships here', trade:'Trade ship: earns gold sailing to friendly ports', war:'Warship: hunts enemy ships, carries up to '+SHIP_CAP+' troops'}[k];
+  }
+  const sb = $('b_ship'), canShip = t.bld==='port' && dockedShips(t,'war').length && t.g>=1; sb.disabled = !canShip; sb.classList.toggle('aiming', G.mode==='ship');
+  sb.querySelector('small').textContent = t.bld==='port' ? `${dockedShips(t,'war').length} docked` : '—'; sb.title = 'Load troops on a docked warship and land them on a coast';
+  const rb = $('b_rail'), nst = G.bldTiles.filter(x=>x.bld==='station'&&x.owner===1).length; rb.disabled = !(t.bld==='station' && nst>=2 && t.g>=1); rb.classList.toggle('aiming', G.mode==='rail');
+  rb.querySelector('small').textContent = t.bld==='station' ? `${nst} stations` : '—'; rb.title = 'Send troops by rail to another of your stations';
+  const zb = $('b_raze'), dk = demolishWhat(t); zb.disabled = !dk; zb.querySelector('small').textContent = dk ? '+'+refundOf(1,dk)+'g' : '—';
+  zb.classList.toggle('armed', !!(razeArm && razeArm.i===t.i && performance.now()<razeArm.until));
+  document.querySelectorAll('.pcts button').forEach(b => { const m = clamp(Math.floor(t.g*(+b.dataset.p)/100), Math.min(1,Math.floor(t.g)), Math.floor(t.g)); const s=b.querySelector('small'); const v=m+' troops'; if (s.textContent!==v) s.textContent=v; });
+  setText('spdTxt', sp.toFixed(2)+' hex/s'); $('spdFill').style.width = Math.min(100, sp/SPEED_BASE*100)+'%';
+  setText('etaLine', preview && preview.path ? `${preview.rail?'by rail, '+(preview.path.length-1)+' hops':(preview.path.length-1)+' hexes'} · ${Math.round(preview.rail? routeLen(preview.path)/RAIL_SPEED : (preview.path.length-1)/sp)}s` : '');
+}
+function computePreview(){
+  const sel = G.sel;
+  if (!sel || sel.kind==='ship' || hoverTile<0 || G.T[hoverTile].t!==0 || G.mode){ preview=null; previewKey=''; return; }
+  if (sel.kind==='tile'){ const key = 't'+sel.i+'>'+hoverTile; if (key===previewKey) return; previewKey = key;
+    const s = G.T[sel.i], h = G.T[hoverTile];
+    const rr = railRoute(1, s, h); if (rr) preview = {path: rr, rail:true}; else preview = {path: sel.i===hoverTile ? null : findPath(sel.i, hoverTile, 1)}; }
+  else if (sel.kind==='army' && !sel.a.rail){ const a = sel.a, nxt = a.path[Math.min(a.i+1,a.path.length-1)], key = 'a'+a.id+'.'+a.i+'>'+hoverTile; if (key===previewKey) return; previewKey = key;
+    preview = {path: hoverTile===nxt ? [nxt] : findPath(nxt, hoverTile, 1)}; }
+}
+function updateTip(){
+  const tip = $('tip'); let html = '';
+  if (!ptr.inside || (drag && drag.moved) || !playing()){ tip.classList.add('hidden'); return; }
+  if (hoverShip){ const s = hoverShip; html = `<b style="color:${FACTIONS[s.owner].col}">${G.F[s.owner].name} ${s.kind==='war'?'warship':'trade ship'}</b><br>${s.n?Math.round(s.n)+' troops aboard<br>':''}${s.kind==='war'?'Hull '+Math.ceil(s.hp)+'/'+WAR_HP:'Sinks if caught by an enemy warship'}`; }
+  else if (hoverArmy){ const a = hoverArmy, d = G.T[armyDest(a)]; html = `<b style="color:${FACTIONS[a.owner].col}">${G.F[a.owner].name} ${a.rail?'train':'army'}</b><br>${Math.round(a.n)} troops → ${d.town?d.name:'open land'}<br>ETA ${Math.round(armyRemaining(a)/(a.rail?RAIL_SPEED:speedFor(a.n)))}s`; }
+  else if (hoverTile>=0){
+    const t = G.T[hoverTile];
+    if (t.t===1) html = `<b>${t.ford ? t.strait+' (crossing)' : 'Sea'}</b><br>Cross with a warship from a port (T)`;
+    else if (t.t===2) html = '<b>Mountains</b><br>Impassable';
+    else {
+      const c = t.owner ? FACTIONS[t.owner].col : '#ddd';
+      const what = t.town ? t.name : t.ford ? `${t.strait} crossing` : (t.bld ? KIND_NAME[t.bld] : BIOME[t.biome] + (t.river ? ' · river' : ''));
+      html = `<b style="color:${c}">${what}</b><br>${ownerName(t.owner)}${t.town?' · '+TOWN_NAME[t.town]:''}${t.owner>1?' · <span class="rel '+relOf(t.owner)[0]+'">'+relOf(t.owner)[1]+'</span>':''}`;
+      if (t.bld && t.town) html += `<br>${KIND_NAME[t.bld]}`;
+      html += `<br>Garrison: ${Math.floor(t.g)}${t.town&&t.owner&&t.town<3?'/'+TCAP[t.town]:''}${t.bld==='fort'?' (×'+FORT_DEF+' defence)':''}`;
+      const mult = stepMult(t); if (mult<1) html += `<br>Movement ×${mult}`;
+      if (G.fortCover[t.i] & G.warMask[1]) html += `<br><span style="color:#ff9a7a">Inside an enemy fort zone: ×${FORT_SLOW} speed</span>`;
+      if (t.town && t.owner){ const m = G.F[t.owner].isBot ? G.F[t.owner].P.income : 1; html += `<br>+${+(PROD[t.town]*m).toFixed(2)} troops/s · +${+(GOLD[t.town]*m).toFixed(2)} gold/s`; }
+      if (preview && preview.path && G.sel && G.sel.kind==='tile'){ const n = pctN(G.T[G.sel.i]);
+        html += `<br><span style="color:var(--gold2)">Send ${n}: ${preview.rail ? 'by rail, '+Math.max(1,Math.round(routeLen(preview.path)/RAIL_SPEED))+'s' : (preview.path.length-1)+' hexes · ~'+Math.round((preview.path.length-1)/speedFor(n))+'s'}</span>`; }
+      else if (G.sel && G.sel.kind==='tile'){ const b = blockMsg(t); if (b) html += `<br><span style="color:#ff9a7a">${b}</span>`; }
+    }
+  }
+  if (!html){ tip.classList.add('hidden'); return; }
+  if (tip._h!==html){ tip.innerHTML = html; tip._h = html; } tip.classList.remove('hidden');
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.min(ptr.x, VW-tw-30)+'px'; tip.style.top = Math.min(ptr.y, VH-th-30)+'px';
+}
+
+/* ============================== screens ============================== */
+function iconCanvas(fn, sz=26){ const c = document.createElement('canvas'); c.width = sz*2; c.height = sz*2; const save = ctx; ctx = c.getContext('2d'); ctx.scale(2,2); try { fn(sz/2, sz/2); } finally { ctx = save; } return c; }
+function buildStatic(){
+  const P = PICKS[selPick].col;
+  const L = [[x=>iconCapital(x, x+2, 6.5, P, 0),'Capital','no troop cap, +1.5 gold/s'], [x=>iconCity(x,x,8,P),'City','troops to 100, +0.6 g/s'], [x=>iconTown(x,x,8,P),'Town','troops to 50, +0.35 g/s'],
+    [x=>iconFort(x,x,9,P),'Fort','slows enemies nearby'], [x=>iconFactory(x,x+2,9,P,0),'Factory','+1 gold/s'], [x=>iconStation(x,x,9,P),'Train station','rail between stations'],
+    [x=>iconPort(x,x,10,P),'Port','builds ships'], [x=>iconShip(x,x+3,8,0,P,false,false),'Trade ship','earns gold'], [x=>iconShip(x,x+3,8,0,'#ff3b30',true,false),'Warship','fights, carries troops']];
+  const lg = $('lgRows'); lg.innerHTML = ''; for (const [fn, n, d] of L){ lg.appendChild(iconCanvas(fn)); const s = document.createElement('span'); s.innerHTML = `<b>${n}</b> <small>${d}</small>`; lg.appendChild(s); }
+  const C = [['town', x=>iconTown(x,x,8,P), 'Town', 'troops + gold; cost rises per town built'], ['fort', x=>iconFort(x,x,9,P), 'Fort', `enemies within ${FORT_R} hexes at ${FORT_SLOW*100}% speed, garrison ×${FORT_DEF}`],
+    ['factory', x=>iconFactory(x,x+2,9,P,0), 'Factory', `+${FACTORY_GOLD} gold/s (towns give ${GOLD[1]})`], ['station', x=>iconStation(x,x,9,P), 'Train station', `troops fly between stations at ${RAIL_SPEED} hex/s`],
+    ['port', x=>iconPort(x,x,10,P), 'Port', 'coastal tiles; docks ships'], ['trade', x=>iconShip(x,x+3,8,0,P,false,false), 'Trade ship', 'sails to friendly ports, gold per trip'],
+    ['war', x=>iconShip(x,x+3,8,0,P,true,false), 'Warship', `sinks enemy ships at war; carries ${SHIP_CAP} troops by sea`]];
+  const cr = $('costRows'); cr.innerHTML = '';
+  for (const [k, fn, n, d] of C){ cr.appendChild(iconCanvas(fn, 24)); const s = document.createElement('span'); s.innerHTML = `<b>${n}</b> <span style="color:var(--dim)">— ${d}</span>`; cr.appendChild(s);
+    const c = document.createElement('span'); c.textContent = `${COST[k][0]}g +${COST[k][1]}`; cr.appendChild(c); }
+  const x = document.createElement('div'); x.style.cssText='grid-column:1/-1;color:var(--dim);font-size:11px;margin-top:3px'; x.innerHTML = 'Cost rises by the second number for each one you own. <b>X</b> demolishes for 50% back. Bots build all of these too.'; cr.appendChild(x);
+  $('facList').innerHTML = FACTIONS_ORIG.slice(1).map(f => `<span><i style="background:${f.col}"></i>${f.full} <span style="color:var(--dim)">(${f.cap})</span></span>`).join('');
+}
+function goalsHtml(pk){ return pk.goals.map(g => '<li>'+g.replace('__DOM__', Math.round(pk.win.dom*100)).replace('__TRADE__', pk.win.trade||'').replace('__CAPS__', pk.win.caps||'')+'</li>').join(''); }
+function buildPicks(){
+  const order = [11, 6, 1];
+  $('picks').innerHTML = order.map(id => { const pk = PICKS[id], n = {EASY:1, MEDIUM:2, HARD:3}[pk.tier], flag = id===1;
+    return `<div class="pick t-${pk.tier} ${flag?'flag':''} ${id===selPick?'sel':''}" data-id="${id}" style="--c:${pk.col}" role="button" tabindex="0">${flag?'<div class="ribbon">★ HISTORICALLY ACCURATE ★</div>':''}`+
+      `<div class="tier">${pk.tier==='HARD'?'HARD':pk.tier} <span class="pips">${'●'.repeat(n)}${'○'.repeat(3-n)}</span></div>`+
+      `<h3 class="serif">${pk.name}</h3><div class="ruler">${pk.ruler}</div>`+
+      `<div class="tag">${flag?'<b>The true Byzantine Falls experience.</b> ':''}${flag?pk.blurb:pk.tag+' '+pk.blurb}</div>`+
+      `<ul>${pk.stats.map(x=>'<li>'+x+'</li>').join('')}</ul></div>`; }).join('');
+  $('picks').querySelectorAll('.pick').forEach(el => { el.onclick = () => selectPick(+el.dataset.id); el.ondblclick = () => startGame(); });
+  selectPick(selPick);
+}
+function selectPick(id){
+  selPick = id; const pk = PICKS[id];
+  $('picks').querySelectorAll('.pick').forEach(el => el.classList.toggle('sel', +el.dataset.id===id));
+  $('introBox').innerHTML = pk.intro; $('introBox').style.borderLeftColor = pk.col; $('goalList').innerHTML = goalsHtml(pk);
+  $('startBtn').textContent = pk.play; document.documentElement.style.setProperty('--pc', pk.col);
+  buildStatic();
+}
+function startGame(){
+  newGame(); G.paused = false; razeArm = null; fx.length = 0; $('toasts').innerHTML = ''; txtCache = {};
+  const pk = G.pk; document.documentElement.style.setProperty('--pc', pk.col);
+  $('hudName').textContent = pk.full.toUpperCase()+' · YOU';
+  $('homeBtn').title = 'Jump to '+pk.cap+' (H)';
+  for (const id of ['startOv','endOv','pauseOv','diplo']) $(id).classList.add('hidden');
+  for (const id of ['hud','facts','send','mini','legendBtn','legend']) $(id).classList.remove('hidden');
+  $('pct').value = 50; G.pct = 50; setPctButtons(); $('pauseBtn').classList.remove('on');
+  document.querySelectorAll('.spd').forEach(b => b.classList.toggle('on', b.dataset.s==='1'));
+  buildStatic(); camHome(0.42);
+  toast(pk.welcome, 'blue');
+  if (BYZ===1) setTimeout(()=>{ if (G && !G.over && !G.seljukDone) toast('The Seljuk Turks under Alp Arslan threaten the eastern frontier.', ''); }, 6000);
+  else setTimeout(()=>{ if (G && !G.over && G.time<60) toast('Rumours from the east: Alp Arslan threatens Byzantium.', ''); }, 8000);
+  updateHud();
+  Music.setPaused(false); Music.start();
+}
+function toMenu(){ G.over = 'menu'; for (const id of ['endOv','pauseOv','hud','facts','send','mini','legendBtn','legend','diplo','tip']) $(id).classList.add('hidden'); $('props').innerHTML=''; $('startOv').classList.remove('hidden'); Music.stop(); }
+$('startBtn').onclick = startGame; $('againBtn').onclick = startGame; $('menuBtn').onclick = toMenu; $('pauseMenuBtn').onclick = toMenu;
+function endGame(result, by, how){
+  G.over = result; G.sel = null; countAll();
+  const win = result==='win', st = G.stats, pk = G.pk, fill = t => t.replace('__N__', G.F[1].ntowns).replace('__T__', G.townTotal).replace('__G__', Math.floor(st.trade)).replace('__C__', st.elim).replace('__BY__', by===1 ? ' to your legions' : ' to the '+(G.F[by]?G.F[by].name:'conquerors'));
+  $('endTitle').textContent = win ? 'VICTORY' : pk.lossTitle;
+  $('endTitle').className = 'serif ' + (win ? 'win' : 'lose');
+  $('endSub').textContent = win ? fill(how==='dominance' ? pk.winDom : how==='trade' ? pk.winTrade : how==='caps' ? pk.winCaps : pk.winSeljuk) : pk.lossText(G.F[by], pk.cap==='Constantinople' ? 'Constantinople' : pk.cap);
+  $('endStats').innerHTML = [[fmtTime(G.time),'Reign'],[st.captured,'Towns taken'],[G.F[1].ntowns,'Towns held'],[Math.floor(st.trade)+'g','Trade income']]
+    .map(([v,l])=>`<div><b>${v}</b><small>${l}</small></div>`).join('');
+  setTimeout(()=>{ if (G && G.over===result) $('endOv').classList.remove('hidden'); }, 1400);
+  win ? sfx.win() : sfx.defeat();
+}
+
+/* ============================== main loop ============================== */
+let last = performance.now(), hudAcc = 0, frameStats = {n:0, sum:0, max:0};
+function frame(now){
+  const dtReal = Math.min(0.05, (now-last)/1000); last = now;
+  if (G){
+    const panSpd = 700/cam.z*dtReal;
+    if (keys['arrowup']) cam.y -= panSpd; if (keys['arrowdown']) cam.y += panSpd;
+    if (keys['arrowleft']) cam.x -= panSpd; if (keys['arrowright']) cam.x += panSpd;
+    clampCam();
+    if (playing() && !G.paused && !G.over){ let rem = Math.min(dtReal*G.speed, 0.5), k = 0; while (rem>1e-6 && k++<20){ const d=Math.min(0.05,rem); step(d); rem-=d; if (G.over) break; } }
+    if (ptr.inside && !(drag&&drag.moved) && playing()){
+      const w = s2w(ptr.x,ptr.y); hoverShip = pickShip(ptr.x, ptr.y, 0); hoverArmy = hoverShip ? null : pickArmy(ptr.x, ptr.y, 0); hoverTile = pickIdx(w.x,w.y);
+    } else { hoverTile=-1; hoverArmy=null; hoverShip=null; }
+    if (playing()){ computePreview(); hudAcc += dtReal; if (hudAcc>0.25){ hudAcc=0; updateHud(); } updateSendPanel(); updateTip(); }
+  }
+  render(now/1000, dtReal);
+  if (G && playing()) drawMini(now);
+  frameStats.n++; frameStats.sum += lastFrameMs; frameStats.max = Math.max(frameStats.max, lastFrameMs);
+  requestAnimationFrame(frame);
+}
+resize(); buildPicks();
+newGame(); fitMap(); G.paused = true;           // the world map sits behind the start screen
+requestAnimationFrame(frame);
+window.__game = { fx, Music, get G(){return G;}, step, botThink, cam, launch, findPath, speedFor, startGame, handleClick, handleSend, s2w, w2sx, w2sy, fitMap, camHome, lookAt, pickIdx,
+  doBuild, doDemolish, buildBlock, costOf, tryAct, tryShip, tryRail, modeClick, setZoom, declareWar, makePeace, acceptsPeace, seaTransport, shipOrder, railOK, strength, countAll, render,
+  frameStats, get lastFrameMs(){ return lastFrameMs; }, toMenu, toggleDiplo, setMode,
+  setPlayerBot(){ const f=G.F[1]; f.isBot=true; f.botT=1; }, selectPick, PICKS, get BYZ(){return BYZ;}, checkWin, newGame, RAIL_MAX, FORT_R, bfsOut, dAt, botThink, G_set(g){ G=g; } };
+})();
+</script>
+</body>
+</html>
